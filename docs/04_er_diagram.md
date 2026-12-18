@@ -1,0 +1,439 @@
+# ER図・テーブル定義書
+
+DB：PostgreSQL（開発：Docker Compose / 本番：Amazon RDS） / データアクセス：MyBatis（XML マッパー） / マイグレーション：Flyway（SNSーapp に合わせる）
+
+関連：[要件定義書](01_requirements.md) / [機能一覧](02_feature_list.md)
+
+## 1. ER図
+
+テーブルが多いので、領域ごとに 4 つの図に分ける。`users` はすべての図に出てくる。
+
+### 1.1 ユーザー・部門・権限
+
+```mermaid
+erDiagram
+    club_settings {
+        smallint id PK "常に1（1行だけ）"
+        varchar name "クラブ名"
+        varchar representative_phone "クラブの代表番号 NULL可"
+        timestamptz updated_at
+    }
+
+    users ||--o{ memberships : "所属する"
+    departments ||--o{ memberships : "メンバーを持つ"
+    users ||--o{ guardian_students : "保護者として"
+    users ||--o{ guardian_students : "生徒として"
+    users ||--o{ invitations : "招待する"
+    departments ||--o{ invitations : "招待先"
+    users ||--o{ role_change_logs : "変更した人・された人"
+    users ||--o{ refresh_tokens : "ログイン中の端末"
+    users ||--o{ password_reset_tokens : "再設定"
+
+    users {
+        bigint id PK
+        varchar email UK "NULL可（生徒）"
+        varchar login_id UK "NULL可（生徒用）"
+        varchar password_hash "BCrypt"
+        varchar name "名前"
+        varchar name_kana "ふりがな（検索用）"
+        varchar phone "携帯番号 NULL可"
+        boolean phone_public "連絡先に載せるか"
+        timestamptz created_at
+        timestamptz updated_at
+        timestamptz deleted_at "論理削除"
+    }
+
+    departments {
+        bigint id PK
+        varchar name UK "サッカー部門など"
+        varchar representative_phone "代表番号 NULL可"
+        smallint sort_order
+        timestamptz created_at
+        timestamptz updated_at
+        timestamptz closed_at "閉鎖 NULLなら活動中"
+    }
+
+    memberships {
+        bigint id PK
+        bigint user_id FK
+        bigint department_id FK "CLUB_MEMBERと事務局はNULL"
+        varchar role "CLUB_MEMBER/OFFICE/COACH/GUARDIAN/STUDENT"
+        timestamptz created_at
+    }
+
+    guardian_students {
+        bigint guardian_id PK,FK "保護者"
+        bigint student_id PK,FK "生徒"
+        timestamptz created_at
+    }
+
+    invitations {
+        bigint id PK
+        varchar email "招待先"
+        bigint department_id FK "部門なし・事務局の招待はNULL"
+        varchar role
+        char token_hash UK "SHA-256"
+        bigint invited_by FK
+        timestamptz expires_at
+        timestamptz accepted_at "NULL可"
+        timestamptz revoked_at "NULL可"
+        timestamptz created_at
+    }
+
+    role_change_logs {
+        bigint id PK
+        bigint actor_id FK "操作した事務局"
+        bigint target_user_id FK "対象の人"
+        varchar action "GRANT/REVOKE"
+        bigint department_id "NULL可"
+        varchar role
+        timestamptz created_at
+    }
+
+    refresh_tokens {
+        bigint id PK
+        bigint user_id FK
+        char token_hash UK
+        uuid family_id
+        timestamptz expires_at
+        timestamptz revoked_at
+        timestamptz created_at
+    }
+
+    password_reset_tokens {
+        bigint id PK
+        bigint user_id FK
+        char token_hash UK
+        timestamptz expires_at
+        timestamptz used_at
+        timestamptz created_at
+    }
+```
+
+### 1.2 予定・出欠
+
+```mermaid
+erDiagram
+    departments ||--o{ events : "予定を持つ"
+    users ||--o{ events : "登録する"
+    places ||--o{ events : "通常時の場所"
+    places |o--o{ events : "雨天時の場所"
+    events ||--o{ attendances : "出欠を持つ"
+    users ||--o{ attendances : "出欠の対象の人"
+
+    events {
+        bigint id PK
+        bigint department_id FK "クラブ全体の予定はNULL"
+        varchar title
+        timestamptz starts_at
+        timestamptz ends_at
+        bigint place_normal_id FK "通常時の場所（施設）"
+        bigint place_rain_id FK "雨天時の場所（施設） NULL可"
+        varchar place_mode "NORMAL/RAIN"
+        timestamptz place_switched_at "NULL可"
+        boolean attendance_required "出欠を取るか"
+        timestamptz attendance_deadline "NULL可"
+        timestamptz reminder_sent_at "催促を送った日時 NULL可"
+        bigint created_by FK
+        timestamptz created_at
+        timestamptz updated_at
+        timestamptz canceled_at "中止 NULL可"
+    }
+
+    places {
+        bigint id PK
+        varchar name UK "正式名称"
+        varchar alias "よく使われる呼び名 NULL可"
+        varchar address "住所"
+        varchar note "行き方・駐車場など NULL可"
+        timestamptz created_at
+        timestamptz updated_at
+        timestamptz retired_at "使用停止 NULLなら使用中"
+    }
+
+    attendances {
+        bigint id PK
+        bigint event_id FK
+        bigint user_id FK "だれの出欠か（部門の予定は生徒、全体の予定は会員）"
+        varchar status "PRESENT/ABSENT"
+        bigint answered_by FK "答えた人（保護者か本人）"
+        timestamptz answered_at
+    }
+```
+
+### 1.3 連絡・質問・通知
+
+```mermaid
+erDiagram
+    users ||--o{ announcements : "送る"
+    departments ||--o{ announcements : "宛先の部門"
+    announcements ||--o{ announcement_recipients : "宛先"
+    users ||--o{ announcement_recipients : "受け取る"
+    events ||--o{ announcements : "予定の変更の連絡"
+    departments ||--o{ questions : "質問先"
+    users ||--o{ questions : "質問する"
+    departments ||--o{ faqs : "Q&Aを持つ"
+    questions |o--o| faqs : "もとの質問"
+    users ||--o{ notifications : "通知を受け取る"
+    users ||--o{ push_subscriptions : "Web Pushの登録"
+    users ||--o{ notification_settings : "通知の設定"
+
+    announcements {
+        bigint id PK
+        bigint department_id FK "全体連絡はNULL"
+        bigint sender_id FK
+        bigint event_id FK "予定の変更・雨天切り替えのとき NULL可"
+        varchar title
+        text body
+        boolean is_urgent "緊急連絡"
+        timestamptz created_at
+    }
+
+    announcement_recipients {
+        bigint announcement_id PK,FK
+        bigint user_id PK,FK
+        timestamptz read_at "未読はNULL"
+    }
+
+    questions {
+        bigint id PK
+        bigint department_id FK "事務局への問い合わせはNULL"
+        bigint asked_by FK "質問・問い合わせをした人"
+        text body
+        text answer "NULL可"
+        bigint answered_by FK "NULL可"
+        timestamptz answered_at "NULL可"
+        timestamptz created_at
+    }
+
+    faqs {
+        bigint id PK
+        bigint department_id FK "全体のQ&AはNULL"
+        bigint source_question_id FK "NULL可"
+        varchar question "名前を除いて書き直した質問"
+        text answer
+        boolean published
+        smallint sort_order
+        timestamptz created_at
+        timestamptz updated_at
+    }
+
+    notifications {
+        bigint id PK
+        bigint user_id FK
+        varchar type "ANNOUNCEMENT/EVENT/REMINDER/ANSWER/MESSAGE/REPORT"
+        varchar channel "EMAIL/PUSH"
+        jsonb payload
+        varchar status "PENDING/SENT/FAILED"
+        smallint attempts "送った回数"
+        timestamptz next_attempt_at
+        timestamptz sent_at
+        timestamptz created_at
+    }
+
+    push_subscriptions {
+        bigint id PK
+        bigint user_id FK
+        text endpoint UK
+        varchar p256dh
+        varchar auth
+        timestamptz created_at
+    }
+
+    notification_settings {
+        bigint user_id PK,FK
+        varchar type PK
+        boolean email_enabled
+        boolean push_enabled
+    }
+```
+
+### 1.4 メッセージ・通報
+
+```mermaid
+erDiagram
+    conversations ||--o{ conversation_members : "メンバー"
+    users ||--o{ conversation_members : "参加する"
+    conversations ||--o{ messages : "メッセージ"
+    users ||--o{ messages : "送る"
+    users ||--o{ favorites : "お気に入りに入れる"
+    users ||--o{ favorites : "お気に入りに入る"
+    messages ||--o{ reports : "通報される"
+    users ||--o{ reports : "通報する"
+    reports ||--o{ report_actions : "対応の記録"
+
+    conversations {
+        bigint id PK
+        varchar type "GROUP/DIRECT"
+        varchar name "グループ名 DIRECTはNULL"
+        varchar direct_key UK "DIRECTのみ 小さいID_大きいID"
+        bigint created_by FK
+        timestamptz created_at
+        timestamptz last_message_at "トーク一覧の並び順"
+        timestamptz deleted_at
+    }
+
+    conversation_members {
+        bigint conversation_id PK,FK
+        bigint user_id PK,FK
+        bigint last_read_message_id "既読の位置 NULL可"
+        timestamptz joined_at
+        timestamptz left_at "外れたらNULL以外"
+    }
+
+    messages {
+        bigint id PK
+        bigint conversation_id FK
+        bigint sender_id FK
+        text body
+        timestamptz created_at
+        timestamptz hidden_at "通報対応で非表示 NULL可"
+        bigint hidden_by FK "NULL可"
+    }
+
+    favorites {
+        bigint user_id PK,FK "登録した人"
+        bigint favorite_user_id PK,FK "登録された人"
+        timestamptz created_at
+    }
+
+    reports {
+        bigint id PK
+        bigint message_id FK
+        bigint reporter_id FK
+        varchar reason "HARASSMENT/PRIVACY/OTHER"
+        varchar comment "ひとこと NULL可"
+        varchar status "OPEN/IN_PROGRESS/RESOLVED"
+        timestamptz created_at
+        timestamptz updated_at
+    }
+
+    report_actions {
+        bigint id PK
+        bigint report_id FK
+        bigint actor_id FK "対応した事務局"
+        varchar action "STATUS_CHANGE/HIDE_MESSAGE/REMOVE_MEMBER/NOTE"
+        varchar note "NULL可"
+        timestamptz created_at
+    }
+```
+
+## 2. 設計のポイント
+
+### 2.1 ロールは「所属」（memberships）1 つのテーブルで持つ
+- ユーザーに直接ロールを持たせず、**ユーザー × 範囲（クラブ全体または部門） × ロール**の行で持つ。1 人が「サッカー部門の指導者」と「陸上部門の保護者」を兼ねられる。
+- 事務局は `department_id` を NULL、`role = 'OFFICE'` の行で表す。部門のロールと同じ仕組みで付け外しでき、権限変更の記録（`role_change_logs`）も 1 つにまとまる。
+- **クラブ会員**も `department_id` を NULL、`role = 'CLUB_MEMBER'` の行で表す。**利用者は全員この行を 1 つ持つ**（部門の人も、部門なしの人も）。部門の所属は、その上に足す行になる。
+  - 例：佐藤さん（部門なし）＝ CLUB_MEMBER の 1 行。山田さん（サッカーの指導者）＝ CLUB_MEMBER ＋ サッカー × COACH の 2 行。
+  - 「クラブ全体の情報を見られる人」は「CLUB_MEMBER の行を持つ人」と 1 つの条件で書ける。部門が閉鎖しても CLUB_MEMBER の行は残るので、クラブ全体の情報は見続けられる。
+  - CLUB_MEMBER の行を消す（クラブをやめる）ときは、同じトランザクションで部門の所属も消す。
+- 決まりは DB の制約でも守る（3. 参照）。「事務局・クラブ会員のロールなら部門は NULL、それ以外なら部門が必須」をチェック制約にする。
+- 子どもかどうかはロールではなく、`guardian_students` の子として結び付いているかで決める。部門の生徒も、部門なしの子どもも、同じ「子どもの制限」（見ることと自分の出欠の回答だけ）をかけられる。
+- 事務局が 0 人になる操作は、アプリで「外したあとに事務局が 1 人以上残るか」を確かめる。同時に 2 人の事務局がお互いを外すと 0 人になりうるので、**事務局の行をロックしてから**数える。
+
+### 2.2 部門で見られる範囲は、所属から判断する
+- API は「ログイン中のユーザーが、その部門に所属しているか（または事務局か）」を `memberships` で確かめる。予定・連絡・質問・Q&A はすべて `department_id` を持つので、同じ判断で済む。
+- `department_id` が NULL のもの（クラブ全体の予定・全体連絡・問い合わせ・全体の Q&A）は、「CLUB_MEMBER の行を持つか」で判断する。作る・変えるのは事務局だけ。
+- 出欠は `guardian_students` で親子を確かめ、保護者は自分の子の分だけ答えられる。全体の予定では、保護者は自分の分も答える。
+
+### 2.3 クラブ全体は「部門が NULL」で表す
+- 全体の予定・全体連絡・問い合わせ・全体の Q&A は、部門のものと同じテーブルに入れ、`department_id` を NULL にして表す。画面・API・通知・既読の仕組みを部門のものと共通にできる。
+- 別の案として「クラブ全体」という特別な部門を 1 行作る方法もある。しかしその方法だと、「全員が見られる」「事務局しか作れない」「閉鎖・削除できない」といった例外をその部門だけに書く必要があり、間違いのもとになる。NULL なら「部門ではない」ことが型の上ではっきりするため、こちらを選んだ。
+- 部門の一覧を出すときは `department_id IS NULL OR department_id IN (所属している部門)` で、全体と部門をまとめて取り出す。
+- 出欠の対象は、部門の予定なら「その部門の生徒」、全体の予定なら「クラブ会員全員」になる。そのため `attendances` は生徒に限らず `user_id` で持つ。
+
+### 2.4 連絡の宛先は、送った時点で固定する（announcement_recipients）
+- 既読・未読を「部門のメンバー − 読んだ人」で毎回計算すると、**送ったあとに部門に入った人が「未読」に入ってしまう**。
+- そのため、送った時点のメンバーを `announcement_recipients` に書き、`read_at` で既読を持つ。未読の人の一覧は `read_at IS NULL` で取れる。
+- 300 人規模なら、全体連絡でも 1 回に 300 行なので問題ない。
+
+### 2.5 グループと個別メッセージを 1 つの仕組みにする（conversations）
+- グループも個別メッセージも「メンバーがいて、メッセージが並ぶ場所」なので、`conversations` の `type`（GROUP / DIRECT）で分ける。トーク一覧・既読・通報を 1 つの作りで扱える。
+- 同じ 2 人の個別メッセージが 2 つできないように、`direct_key`（例：`12_34`、小さい ID を先にする）に一意制約を付ける。同時に「メッセージを送る」を押しても 1 つにまとまる。
+- 既読はメッセージごとではなく、`conversation_members.last_read_message_id`（どこまで読んだか）で持つ。メッセージの数だけ行が増えるのを避けるため。
+
+### 2.6 通知は、いったん表に書いてから後ろで送る（notifications）
+- 連絡を送る処理の中でメールを送ると、メールのサーバーが遅いと画面も待たされ、失敗すると連絡そのものが失敗する。
+- そのため、連絡を保存するときに**同じトランザクションで** `notifications` に「送るべき通知」を書く。別の処理（定期実行）が `PENDING` のものを送り、失敗したら `attempts` を増やして `next_attempt_at` を後ろにずらす。決めた回数失敗したら `FAILED` にして、事務局の画面（ADM-01）に出す。
+- この形は「トランザクショナル・アウトボックス」と呼ばれる。連絡が保存されたのに通知が作られない、ということが起きない。
+
+### 2.7 記録は消さない・書き換えない
+- `role_change_logs` と `report_actions` は、追加だけを行い、更新・削除はしない。アプリの DB ユーザーに UPDATE・DELETE の権限を与えない設定にする案もある。
+- ユーザーは論理削除（`deleted_at`）、予定は中止（`canceled_at`）、部門は閉鎖（`closed_at`、2.9）にし、過去の記録から参照できるようにする。
+
+### 2.8 通報の「前後 5 件」は、その場で取り出す
+- 通報の時点でメッセージを写し取らず、`messages` から通報されたメッセージの前後 5 件を取り出して事務局に返す。メッセージは削除せず `hidden_at` で非表示にするだけなので、あとからでも同じ内容を確かめられる。
+- 事務局に返すのはこの 11 件だけにし、それ以外のメッセージを返す API は作らない。
+
+### 2.9 部門は「閉鎖」で止め、削除は作り間違いのときだけにする
+- 部門には `closed_at` を持たせる。NULL なら活動中、値があれば閉鎖。再開したら NULL に戻す。
+- 閉鎖しても所属（`memberships`）は消さない。部門で見られる範囲を確かめるとき（2.2）に、**「所属している」かつ「部門が閉鎖していない」**を条件にする。こうすると、再開したときに所属を付け直す必要がない。
+- 削除は、どのテーブルからも参照されていない部門だけを物理削除する。外部キーがあるので、参照されている部門は DB が削除を拒む（アプリの確認と DB の制約の二重で守る）。
+- 閉鎖の処理（閉鎖の印・これからの予定の中止・連絡の作成・通知の作成）は 1 つのトランザクションで行う。途中で失敗したら全部取り消す。
+
+### 2.10 活動場所は施設の一覧（places）を参照する
+- 予定の場所を文字で持つと、似た名前の別の場所と取り違えるおそれがある。そのため、事務局が登録した施設（`places`）を `events.place_normal_id`・`place_rain_id` の外部キーで参照する。存在しない場所を DB が受け付けない。
+- 施設の名前・住所を直すと、参照しているすべての予定に反映される。同じ施設の呼び方が予定ごとにばらつかない。
+- 使わなくなった施設は `retired_at` で使用停止にする。外部キーで参照されている施設は DB が削除を拒むので、過去の予定の場所が消えることはない。
+- 施設の数は多くても数十件なので、プルダウンの絞り込みは画面側で行う（使用中の施設を一度にすべて取り出す）。
+- 将来、施設の空き状況との連携（SCH-06）をするときも、この `places` に情報を足せばよい。
+
+## 3. 主な制約とインデックス
+
+| テーブル | 制約・インデックス | 目的 |
+|---------|------------------|------|
+| users | `email` と `login_id` にそれぞれ一意制約（NULL は重複可）。チェック制約：`email` と `login_id` のどちらかは必須 | ログインの手段を必ず持たせる |
+| users | `name_kana`・`name` に pg_trgm の GIN インデックス | 入力中の候補表示（部分一致）を速くする |
+| memberships | 一意制約 `(user_id, department_id, role)`。部門が NULL の行用に部分一意インデックス `(user_id, role) WHERE department_id IS NULL` | 同じ所属を二重に付けない（NULL は一意制約で重複を防げないため） |
+| memberships | チェック制約：`role IN ('OFFICE', 'CLUB_MEMBER')` なら `department_id IS NULL`、それ以外なら `department_id IS NOT NULL` | 事務局・クラブ会員と部門のロールの取り違えを防ぐ |
+| club_settings | チェック制約 `id = 1` | クラブの設定を 1 行だけにする |
+| guardian_students | チェック制約 `guardian_id <> student_id` | 自分を自分の子にしない |
+| events | インデックス `(department_id, starts_at)`。全体の予定用に部分インデックス `(starts_at) WHERE department_id IS NULL` | カレンダーの表示（全体と部門を重ねて取る） |
+| events | チェック制約 `ends_at > starts_at`、`place_mode = 'RAIN'` なら `place_rain_id IS NOT NULL`、`place_rain_id <> place_normal_id` | 雨天時の場所がないのに切り替えない・同じ施設を雨天時に選ばない |
+| places | `name` に一意制約。インデックス `(retired_at)` | 同じ正式名称を二重に登録しない・使用中の施設を取り出す |
+| attendances | 一意制約 `(event_id, user_id)` | 1 人 1 つの回答（上書き） |
+| announcement_recipients | インデックス `(user_id, read_at)` | 自分宛て・未読の連絡の一覧 |
+| notifications | インデックス `(status, next_attempt_at)` | 送るべき通知を取り出す |
+| conversations | `direct_key` に一意制約（NULL は重複可） | 同じ 2 人の個別メッセージを 1 つにする |
+| conversation_members | インデックス `(user_id, left_at)` | 自分のトーク一覧 |
+| messages | インデックス `(conversation_id, id)` | メッセージを順に読む・前後 5 件を取る |
+| favorites | チェック制約 `user_id <> favorite_user_id` | 自分をお気に入りにしない |
+| reports | インデックス `(status, created_at)` | 未対応の通報の一覧 |
+
+## 4. テーブル一覧
+
+| 領域 | テーブル | 内容 | 主な機能 |
+|------|---------|------|---------|
+| ユーザー・権限 | club_settings | クラブの設定（名前・代表番号） | ADM-09 |
+| | users | 利用者 | ACC |
+| | departments | 部門 | ADM-02, ADM-08 |
+| | memberships | 所属（ユーザー × 範囲 × ロール） | ADM-04 |
+| | guardian_students | 保護者と生徒の親子 | ACC-02, ATT-01 |
+| | invitations | 招待 | ADM-03, ACC-01 |
+| | role_change_logs | 権限変更の記録 | ADM-05 |
+| | refresh_tokens | ログイン中の端末 | ACC-03 |
+| | password_reset_tokens | パスワードの再設定 | ACC-04 |
+| 予定・出欠 | events | 予定 | SCH |
+| | places | 施設（活動場所） | ADM-10, SCH-01 |
+| | attendances | 出欠（部門の予定・全体の予定） | ATT |
+| 連絡・質問・通知 | announcements | 連絡 | NTC-01 |
+| | announcement_recipients | 連絡の宛先と既読 | NTC-02, NTC-03 |
+| | questions | 質問と回答 | QA-01, QA-02 |
+| | faqs | Q&A | QA-03 |
+| | notifications | 送る通知（アウトボックス） | NTC-04 |
+| | push_subscriptions | Web Push の登録 | NTC-04 |
+| | notification_settings | 通知の設定 | NTC-05 |
+| メッセージ・通報 | conversations | グループ・個別メッセージ | MSG-01〜03 |
+| | conversation_members | 参加者と既読の位置 | MSG-01〜03 |
+| | messages | メッセージ | MSG-01, MSG-02 |
+| | favorites | お気に入り | MSG-05 |
+| | reports | 通報 | MSG-06, ADM-06 |
+| | report_actions | 通報への対応の記録 | ADM-06 |
+
+合計 25 テーブル。各テーブルの列の詳しい定義（型・NULL・既定値）は、実装の前に追記する。
+
+## 5. 今後決めること
+
+| 内容 | 案 |
+|------|-----|
+| 出欠の回答の履歴を残すか | 初回は最後の回答とだれが答えたかだけを持つ。行き違いの調査が必要になったら履歴のテーブルを足す |

@@ -1,0 +1,20 @@
+# OS・エディター
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# 秘密情報
+.env
+.env.*
+!.env.example
+
+# Claude Code の個人設定
+.claude/settings.local.json
+
+# 依存関係・ビルド結果（実装を始めたとき用）
+node_modules/
+dist/
+build/
+target/
+*.log
