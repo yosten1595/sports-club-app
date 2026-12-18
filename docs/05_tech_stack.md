@@ -226,13 +226,15 @@ Nuxt 4 の標準の形に合わせる。
 
 | もの | 使うもの | ポート |
 |------|---------|-------|
-| PostgreSQL 19 | Docker Compose | **5435**（TaskManagement の 5433・SNSーapp の 5434 と同時に起動できるようにずらす） |
-| S3 互換のエミュレーター | Docker Compose | 9092（SNSーapp の 9090 とずらす） |
-| Mailpit | Docker Compose | 8025（受け取ったメールを見る画面）・1025（SMTP） |
+| PostgreSQL 19 | Docker Compose（`postgres:19.0`） | **5435**（TaskManagement の 5433・SNSーapp の 5434 と同時に起動できるようにずらす） |
+| S3 互換のエミュレーター | Docker Compose（`adobe/s3mock:5.2.3`。SNSーapp と同じ） | 9092（SNSーapp の 9090 とずらす） |
+| Mailpit | Docker Compose（`axllent/mailpit:v1.35.1`） | 8025（受け取ったメールを見る画面）・1025（SMTP） |
 | Nuxt のアプリ | `pnpm dev` | 3000 |
 | ワーカー | `pnpm worker:dev` | − |
 
-- 秘密の値（DB のパスワード・セッションの鍵・VAPID の鍵など）は `.env` に書き、リポジトリには入れない。`.env.example` に項目の名前だけを書く。
+- 起動は `docker compose up -d --wait`（スキル `dev-servers`）。DB・写真・メールのデータは Docker のボリュームに残る。
+- 秘密の値（DB のパスワード・セッションの鍵・VAPID の鍵など）は `.env` に書き、リポジトリには入れない。`.env.example` に項目の名前（と、手元の開発用の DB・エミュレーターの値）を書く。
+- S3 互換のエミュレーター（S3Mock）は、期限付きの URL の**署名を確かめない**。期限切れ・改ざんされた URL もここでは開けてしまうので、「見てよい人にだけ URL を渡す」ことは、サーバーの処理のテストで確かめる（5.3）。
 
 ## 8. 品質チェックとテスト
 

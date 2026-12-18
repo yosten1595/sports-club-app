@@ -1,0 +1,51 @@
+# 開発用の PostgreSQL・S3 互換のエミュレーター・Mailpit（技術構成書 7 章）。
+# 起動：docker compose up -d --wait（手順はスキル dev-servers）
+# ホスト側のポートは CLAUDE.md 5 章の表に合わせる（ほかのプロジェクトと同時に起動できるようにずらしている）。
+# ここに書いた ID・パスワードは手元の開発用だけで使う。本番では使わない。
+services:
+  db:
+    image: postgres:19.0
+    container_name: sports-club-db
+    environment:
+      POSTGRES_DB: sports_club
+      POSTGRES_USER: sports_club
+      POSTGRES_PASSWORD: sports_club
+    ports:
+      - '5435:5432'
+    volumes:
+      # postgres:18 以降のイメージは /var/lib/postgresql をデータの置き場所にする
+      - sports-club-db-data:/var/lib/postgresql
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U sports_club -d sports_club']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # 写真の保存先（技術構成書 5.3）。開発中は S3 の代わりにこれを使う。
+  # 注意：このエミュレーターは署名を確かめないので、期限付きの URL の期限切れや改ざんは、ここでは弾かれない。
+  # 「見てよい人にだけ URL を渡す」ことは、サーバーの処理のテストで確かめる。
+  s3:
+    image: adobe/s3mock:5.2.3
+    container_name: sports-club-s3
+    environment:
+      COM_ADOBE_TESTING_S3MOCK_STORE_INITIAL_BUCKETS: sports-club-photos
+      COM_ADOBE_TESTING_S3MOCK_STORE_ROOT: /home/cnb/store
+      # コンテナを作り直しても、保存した写真を残す
+      COM_ADOBE_TESTING_S3MOCK_STORE_RETAIN_FILES_ON_EXIT: 'true'
+    ports:
+      - '9092:9090'
+    volumes:
+      # コンテナは一般ユーザー（cnb）で動くので、cnb が書き込めるホームフォルダにボリュームを付ける
+      - sports-club-s3-data:/home/cnb
+
+  # 開発中に送ったメールを受け取る。画面：http://localhost:8025
+  mail:
+    image: axllent/mailpit:v1.35.1
+    container_name: sports-club-mail
+    ports:
+      - '8025:8025'
+      - '1025:1025'
+
+volumes:
+  sports-club-db-data:
+  sports-club-s3-data:
