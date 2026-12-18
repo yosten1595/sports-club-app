@@ -24,7 +24,8 @@
 | [機能一覧](docs/02_feature_list.md) | 7 つのカテゴリに分けた機能 ID と優先度 |
 | [画面設計書](docs/03_screen_design.md) | 画面一覧・画面遷移図・ワイヤーフレーム |
 | [ER図・テーブル定義書](docs/04_er_diagram.md) | テーブル設計と、設計の判断の理由 |
+| [技術構成書](docs/05_tech_stack.md) | 使う技術と選んだ理由、SNSーapp との違い、開発の進め方 |
 
 ## 予定している技術構成
 
-React + TypeScript / Spring Boot + Spring Security + JWT / PostgreSQL / AWS
+Nuxt（Vue 3）+ TypeScript / Nuxt UI / PostgreSQL + Drizzle ORM / Better Auth / pg-boss / Web Push（PWA）。SNSーapp（React + Spring Boot）とは違う技術で作る。詳細は [技術構成書](docs/05_tech_stack.md)。
