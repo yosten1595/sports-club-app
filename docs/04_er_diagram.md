@@ -120,6 +120,7 @@ erDiagram
     places |o--o{ events : "雨天時の場所"
     events ||--o{ attendances : "出欠を持つ"
     users ||--o{ attendances : "出欠の対象の人"
+    places ||--o{ place_images : "写真（最大4枚）"
 
     events {
         bigint id PK
@@ -151,6 +152,16 @@ erDiagram
         timestamptz retired_at "使用停止 NULLなら使用中"
     }
 
+    place_images {
+        bigint id PK
+        bigint place_id FK
+        smallint sort_order "0〜3"
+        varchar storage_key "元の写真の保存先のキー"
+        varchar thumbnail_key "一覧用の小さい版 NULL可"
+        varchar content_type
+        timestamptz created_at
+    }
+
     attendances {
         bigint id PK
         bigint event_id FK
@@ -177,6 +188,8 @@ erDiagram
     users ||--o{ notifications : "通知を受け取る"
     users ||--o{ push_subscriptions : "Web Pushの登録"
     users ||--o{ notification_settings : "通知の設定"
+    announcements ||--o{ announcement_images : "写真（最大4枚）"
+    questions ||--o{ question_images : "写真（質問・回答それぞれ最大4枚）"
 
     announcements {
         bigint id PK
@@ -186,6 +199,27 @@ erDiagram
         varchar title
         text body
         boolean is_urgent "緊急連絡"
+        timestamptz created_at
+    }
+
+    announcement_images {
+        bigint id PK
+        bigint announcement_id FK
+        smallint sort_order "0〜3"
+        varchar storage_key
+        varchar thumbnail_key "NULL可"
+        varchar content_type
+        timestamptz created_at
+    }
+
+    question_images {
+        bigint id PK
+        bigint question_id FK
+        varchar part "QUESTION/ANSWER"
+        smallint sort_order "0〜3（partごと）"
+        varchar storage_key
+        varchar thumbnail_key "NULL可"
+        varchar content_type
         timestamptz created_at
     }
 
@@ -261,6 +295,7 @@ erDiagram
     messages ||--o{ reports : "通報される"
     users ||--o{ reports : "通報する"
     reports ||--o{ report_actions : "対応の記録"
+    messages ||--o{ message_images : "写真（最大4枚）"
 
     conversations {
         bigint id PK
@@ -285,10 +320,20 @@ erDiagram
         bigint id PK
         bigint conversation_id FK
         bigint sender_id FK
-        text body
+        text body "写真があれば空でもよい"
         timestamptz created_at
         timestamptz hidden_at "通報対応で非表示 NULL可"
         bigint hidden_by FK "NULL可"
+    }
+
+    message_images {
+        bigint id PK
+        bigint message_id FK
+        smallint sort_order "0〜3"
+        varchar storage_key
+        varchar thumbnail_key "NULL可"
+        varchar content_type
+        timestamptz created_at
     }
 
     favorites {
@@ -378,6 +423,15 @@ erDiagram
 - 施設の数は多くても数十件なので、プルダウンの絞り込みは画面側で行う（使用中の施設を一度にすべて取り出す）。
 - 将来、施設の空き状況との連携（SCH-06）をするときも、この `places` に情報を足せばよい。
 
+### 2.11 写真は、付ける先ごとのテーブルに持つ（*_images）
+- 写真は、トーク（`message_images`）・連絡（`announcement_images`）・質問と回答（`question_images`）・施設（`place_images`）の **4 つのテーブル**に分けて持つ。列は SNSーapp の `post_images` と同じ形（保存先のキー・一覧用の小さい版のキー・形式・表示順）にする。
+- 別の案として、1 つの `images` テーブルに「付けた先の種類」と「付けた先の ID」を持たせる方法もある。しかしその方法だと**外部キーを張れず**、付けた先が消えたのに写真だけが残る、ということを DB が防げない。また、「この写真をだれが見られるか」を決めるのに、種類ごとに分岐する処理が必要になる。テーブルを分ければ、写真を見られる人は「付けた先を見られる人」と同じ判断（2.2）で済むため、こちらを選んだ。
+- **写真を返すときは、付けた先を見る権限をサーバーで確かめる**。SNSーapp は画像を CloudFront からだれでも開ける URL で配ったが、このアプリでは子どもの写真やトークの中身を扱うため、そうしない。確かめたあとに、**短い時間（数分）だけ使える URL** を発行して返す。保存先（バケット）は公開しない。
+- 保存先のキーには、ユーザーや部門の名前を入れず、推測できない値（UUID）を使う。例：`messages/{UUID}.jpg`、小さい版は `messages/{UUID}.thumb.jpg`。
+- 通報（2.8）で事務局に返す 11 件のメッセージには、その写真も含める。メッセージを非表示（`hidden_at`）にすると、参加者には写真の URL も返さない。
+- `question_images.part` で、質問の写真か回答の写真かを分ける。Q&A（`faqs`）には写真を写さないので、`faqs` には写真のテーブルを作らない。
+- 写真は、付けた先と同じく消さずに残す。付けた先の行は論理削除や非表示で残るため、ON DELETE CASCADE は、作り間違いの施設の削除（2.10）のときだけ働く。
+
 ## 3. 主な制約とインデックス
 
 | テーブル | 制約・インデックス | 目的 |
@@ -399,6 +453,9 @@ erDiagram
 | messages | インデックス `(conversation_id, id)` | メッセージを順に読む・前後 5 件を取る |
 | favorites | チェック制約 `user_id <> favorite_user_id` | 自分をお気に入りにしない |
 | reports | インデックス `(status, created_at)` | 未対応の通報の一覧 |
+| message_images・announcement_images・place_images | 一意制約 `(付けた先の ID, sort_order)`。チェック制約 `sort_order BETWEEN 0 AND 3`。外部キーは ON DELETE CASCADE | 1 件に写真を 4 枚まで・同じ順番を二重に使わない。付けた先と一緒に消える |
+| question_images | 一意制約 `(question_id, part, sort_order)`。チェック制約 `sort_order BETWEEN 0 AND 3`、`part IN ('QUESTION', 'ANSWER')`。外部キーは ON DELETE CASCADE | 質問・回答それぞれに写真を 4 枚まで |
+| messages・questions | チェック制約は付けない（本文が空かどうかと写真の枚数は、別のテーブルにまたがるため） | 「本文か写真のどちらかは必須」はアプリで確かめる |
 
 ## 4. テーブル一覧
 
@@ -415,10 +472,13 @@ erDiagram
 | | password_reset_tokens | パスワードの再設定 | ACC-04 |
 | 予定・出欠 | events | 予定 | SCH |
 | | places | 施設（活動場所） | ADM-10, SCH-01 |
+| | place_images | 施設の写真 | ADM-10, SCH-01 |
 | | attendances | 出欠（部門の予定・全体の予定） | ATT |
 | 連絡・質問・通知 | announcements | 連絡 | NTC-01 |
+| | announcement_images | 連絡の写真 | NTC-08 |
 | | announcement_recipients | 連絡の宛先と既読 | NTC-02, NTC-03 |
 | | questions | 質問と回答 | QA-01, QA-02 |
+| | question_images | 質問・回答の写真 | QA-07 |
 | | faqs | Q&A | QA-03 |
 | | notifications | 送る通知（アウトボックス） | NTC-04 |
 | | push_subscriptions | Web Push の登録 | NTC-04 |
@@ -426,11 +486,12 @@ erDiagram
 | メッセージ・通報 | conversations | グループ・個別メッセージ | MSG-01〜03 |
 | | conversation_members | 参加者と既読の位置 | MSG-01〜03 |
 | | messages | メッセージ | MSG-01, MSG-02 |
+| | message_images | メッセージの写真 | MSG-07, ADM-06 |
 | | favorites | お気に入り | MSG-05 |
 | | reports | 通報 | MSG-06, ADM-06 |
 | | report_actions | 通報への対応の記録 | ADM-06 |
 
-合計 25 テーブル。各テーブルの列の詳しい定義（型・NULL・既定値）は、実装の前に追記する。
+合計 29 テーブル。各テーブルの列の詳しい定義（型・NULL・既定値）は、実装の前に追記する。
 
 ## 5. 今後決めること
 
