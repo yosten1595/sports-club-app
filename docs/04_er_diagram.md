@@ -1,6 +1,6 @@
 # ER図・テーブル定義書
 
-DB：PostgreSQL（開発：Docker Compose / 本番：Amazon RDS） / データアクセス：MyBatis（XML マッパー） / マイグレーション：Flyway（SNSーapp に合わせる）
+DB：PostgreSQL（開発：Docker Compose / 本番：[技術構成書](05_tech_stack.md) で決める） / データアクセス：Drizzle ORM / マイグレーション：Drizzle Kit
 
 関連：[要件定義書](01_requirements.md) / [機能一覧](02_feature_list.md)
 
