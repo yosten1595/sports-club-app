@@ -16,5 +16,3 @@ export default defineNuxtConfig({
     strict: true,
   },
 })
-
-const unusedForCiCheck = 1
