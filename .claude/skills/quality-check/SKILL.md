@@ -19,7 +19,8 @@ pnpm build       # 本番ビルド
 - 依存関係を入れるときは `pnpm install --frozen-lockfile`（CI と同じ）。版を変えるときだけ `pnpm add`・`pnpm update` を使い、技術構成書 11 章の表も直す。
 - E2E テスト（Playwright）は、画面の操作の流れ・API のつながりを変えたときに実行する。手順は E2E テストを入れる Issue で、スキルにして足す。
 
-> コマンドの名前は、プロジェクトの初期設定の Issue で `package.json` に作る。作ったら、ここと実際の名前を合わせる。
+> 4 つのコマンドは `package.json` の `scripts` にある。`pnpm format` で ESLint の自動修正と Prettier の整形をまとめて行える。
+> Markdown（設計書・ルール・スキル）は手で整えた表があるので、Prettier の対象から外している（`.prettierignore`）。
 
 ## テストの置き場所
 

@@ -301,9 +301,11 @@ E2E テスト（Playwright）は時間がかかるので、PR では主な流れ
 | もの | 版 | 備考 |
 |------|----|------|
 | Node.js | 26.15.1（LTS） | 27 はまだ安定版ではない（alpha） |
-| pnpm | 12.30.1 | |
+| pnpm | **11.29.1** | 12.30.1 が出ているが使わない（下の注） |
 | PostgreSQL | 19.0 | Docker のイメージは `postgres:19` |
 | TypeScript | **6.0.3** | 7.1.2 が出ているが使わない（下の注） |
+
+> **pnpm を 12 にしない理由**：pnpm 12 は Rust で作り直され、Windows では `.exe` でしか動かない。開発に使う Windows で、公開されたばかりの `.exe` が Windows のセキュリティ機能（スマート アプリ コントロール）に止められたため、Node.js で動く 11 の最新版（2026-12-10 公開、保守中）にした（2026-12-19）。CI も同じ版にそろえる（`package.json` の `packageManager`）。
 
 > **TypeScript を 7 にしない理由**：TypeScript 7 は作り直された新しいコンパイラで、`.vue` のファイルの型チェックに使う vue-tsc 3.4.3 が動かない（2026-12-18 に試したところ、vue-tsc が TypeScript の内部のファイルを読めずに止まった。6.0.3 では動き、型の間違いも見つけた）。Nuxt 4.7.1 自身も TypeScript 6.0.3 を使っている。vue-tsc が 7 に対応したら上げる。
 
@@ -312,7 +314,7 @@ E2E テスト（Playwright）は時間がかかるので、PR では主な流れ
 | パッケージ | 版 |
 |-----------|----|
 | nuxt | 4.7.1 |
-| vue | 3.5.48 |
+| vue | 3.5.47（3.5.48 は 11.5 の「公開から 1 日」を待ってから上げる） |
 | @nuxt/ui | 4.13.3 |
 | tailwindcss | 4.3.5 |
 | zod | 4.6.7 |
@@ -345,6 +347,10 @@ E2E テスト（Playwright）は時間がかかるので、PR では主な流れ
 | vitest | 5.1.2 |
 | @nuxt/test-utils | 4.5.0 |
 | @testing-library/vue | 8.1.0 |
+| @testing-library/user-event | 14.6.15 |
+| @vue/test-utils | 2.6.0 |
+| happy-dom（テストの中のブラウザの代わり） | 21.0.4 |
+| eslint-config-prettier（整形は Prettier に任せる） | 10.2.0 |
 | @testcontainers/postgresql | 12.2.3 |
 | @playwright/test | 1.66.1 |
 
@@ -352,6 +358,8 @@ E2E テスト（Playwright）は時間がかかるので、PR では主な流れ
 
 - 上の版は、組み合わせて使えることを確かめた（各パッケージが求める相手の版（peerDependencies）と Node.js の版（engines）が合う。TypeScript は 11.1 の注のとおり実際に試した）。
 - 実装を始めるときに `package.json` と `pnpm-lock.yaml` で固定する。**版の正は `pnpm-lock.yaml`** とし、版を変えたらこの表も直す。
+- **公開から 1 日たっていない版は入れない**（pnpm 11 の既定の `minimumReleaseAge`）。乗っ取られたパッケージが公開されても、すぐに入れてしまわないための決まり。例外（`minimumReleaseAgeExclude`）は足さず、1 日待つか 1 つ前の版を使う。
+- インストールのときにスクリプトを動かしてよいパッケージは、`pnpm-workspace.yaml` の `allowBuilds` に書いたものだけにする（今は esbuild だけ）。
 - 実装を始めるまでに新しい版が出ていたら、その時点の最新の安定版に合わせる（beta・RC・alpha は使わない）。
 
 ## 12. ほかの設計書で、あとで直すこと

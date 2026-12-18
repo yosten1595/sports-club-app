@@ -48,7 +48,7 @@
 
   E2E テストで使うポートは、E2E テストを入れるときにこの表に足す。
 - ポートが競合したら、**占有しているプロセスを停止してから**既定のポートで起動する。
-  - 停止は `powershell -NoProfile -File scripts/free-port.ps1 -Port 3000` を使う（PID 指定で停止。Docker 関連は対象外）。
+  - 停止は `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/free-port.ps1 -Port 3000` を使う（PID 指定で停止。Docker 関連は対象外）。
   - `taskkill /IM node.exe` のようにプロセス名で一括停止しない（ほかのプロジェクトの Node.js まで止まる）。アプリのサーバー以外は止めない。
 - `--port` / `-p`、`PORT` / `NUXT_PORT` / `NITRO_PORT` の環境変数でポートを変えない。
 - 起動手順は `.claude/skills/dev-servers/SKILL.md`（スキル `dev-servers`）を参照。
