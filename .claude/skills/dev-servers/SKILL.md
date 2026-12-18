@@ -24,7 +24,7 @@ description: 開発環境（Docker Compose の PostgreSQL・S3 互換のエミ�
 2. DB などを起動する：`docker compose up -d --wait`（PostgreSQL・S3 互換のエミュレーター・Mailpit）。
    - これらは Docker のコンテナなので、ポートの解放（`free-port.ps1`）の対象にしない。
 3. 3000 を空ける：
-   `powershell -NoProfile -File scripts/free-port.ps1 -Port 3000`
+   `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/free-port.ps1 -Port 3000`
    - 空いていれば何もしない。使用中なら占有しているプロセスを PID 指定で停止する。
    - 止められなかった場合は、ユーザーに伝えて判断を仰ぐ。
 4. マイグレーションを適用する（DB を作り直したとき・マイグレーションを足したとき）：`pnpm db:migrate`
@@ -34,7 +34,8 @@ description: 開発環境（Docker Compose の PostgreSQL・S3 互換のエミ�
 7. 送られたメールは http://localhost:8025 （Mailpit）で見る。
 8. 確認が終わったら、**自分で起動したサーバーだけ**を止める（ポート番号から PID を特定して停止する）。Docker のコンテナは、ユーザーに頼まれない限り止めない。
 
-> `pnpm db:migrate`・`pnpm worker:dev` などのコマンドの名前は、プロジェクトの初期設定の Issue で `package.json` に作る。作ったら、ここと実際の名前を合わせる。
+> `pnpm dev` は `package.json` にある。`pnpm db:migrate` は DB（Drizzle）を入れる Issue で、`pnpm worker:dev` はワーカーを作る Issue で作る。作ったら、ここと実際の名前を合わせる。
+> PowerShell から pnpm を動かすときは `pnpm.cmd` と書く（`pnpm` だと pnpm.ps1 が実行ポリシーで止まる）。
 
 ## してはいけないこと
 - `--port` / `-p`、`PORT` / `NUXT_PORT` / `NITRO_PORT` で別のポートにすること（`.claude/hooks/guard-ports.ps1` がブロックする）。

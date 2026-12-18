@@ -1,0 +1,6 @@
+# 設計書・ルール・スキルなどの Markdown は、手で整えた表があるので整形しない
+*.md
+pnpm-lock.yaml
+.nuxt/
+.output/
+coverage/
