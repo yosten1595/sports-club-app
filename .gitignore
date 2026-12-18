@@ -12,9 +12,22 @@ Thumbs.db
 # Claude Code の個人設定
 .claude/settings.local.json
 
-# 依存関係・ビルド結果（実装を始めたとき用）
+# 依存関係・ビルド結果
 node_modules/
 dist/
 build/
 target/
 *.log
+
+# Nuxt
+.nuxt/
+.output/
+.data/
+.nitro/
+.cache/
+
+# テストの結果
+coverage/
+test-results/
+playwright-report/
+blob-report/
