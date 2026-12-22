@@ -181,11 +181,14 @@ erDiagram
     place_images {
         bigint id PK
         bigint place_id FK
-        smallint sort_order "0〜3"
+        smallint sort_order "0から。足すたびに最大+1"
         varchar storage_key "元の写真の保存先のキー"
         varchar thumbnail_key "一覧用の小さい版 NULL可"
         varchar content_type
+        integer width "元の写真の横 px"
+        integer height "元の写真の縦 px"
         timestamptz created_at
+        timestamptz deleted_at "消した写真 NULLなら残っている"
     }
 
     attendances {
@@ -231,22 +234,28 @@ erDiagram
     announcement_images {
         bigint id PK
         bigint announcement_id FK
-        smallint sort_order "0〜3"
+        smallint sort_order "0から。足すたびに最大+1"
         varchar storage_key
         varchar thumbnail_key "NULL可"
         varchar content_type
+        integer width
+        integer height
         timestamptz created_at
+        timestamptz deleted_at "NULL可"
     }
 
     question_images {
         bigint id PK
         bigint question_id FK
         varchar part "QUESTION/ANSWER"
-        smallint sort_order "0〜3（partごと）"
+        smallint sort_order "0から（partごと）"
         varchar storage_key
         varchar thumbnail_key "NULL可"
         varchar content_type
+        integer width
+        integer height
         timestamptz created_at
+        timestamptz deleted_at "NULL可"
     }
 
     announcement_recipients {
@@ -355,11 +364,14 @@ erDiagram
     message_images {
         bigint id PK
         bigint message_id FK
-        smallint sort_order "0〜3"
+        smallint sort_order "0から。足すたびに最大+1"
         varchar storage_key
         varchar thumbnail_key "NULL可"
         varchar content_type
+        integer width
+        integer height
         timestamptz created_at
+        timestamptz deleted_at "NULL可"
     }
 
     favorites {
@@ -464,6 +476,10 @@ erDiagram
 - 通報（2.8）で事務局に返す 11 件のメッセージには、その写真も含める。メッセージを非表示（`hidden_at`）にすると、参加者には写真の URL も返さない。
 - `question_images.part` で、質問の写真か回答の写真かを分ける。Q&A（`faqs`）には写真を写さないので、`faqs` には写真のテーブルを作らない。
 - 写真は、付けた先と同じく消さずに残す。付けた先の行は論理削除や非表示で残るため、ON DELETE CASCADE は、作り間違いの施設の削除（2.10）のときだけ働く。
+- 送った人は、あとから写真を足す・消すことができる。消すときは行を消さず `deleted_at` を入れる（保存先のファイルも残す）。嫌がらせの写真を、通報のあとに送った人が消しても、事務局が確かめられるようにするため。消した写真は、通報の対応のときを除いて、だれにも返さない。
+- 消した写真を残すので、`sort_order` は 4 以上になることがある（足すたびに、消した写真を含めた最大の値に 1 を足す）。並び順に使うのは大小だけ。
+- `width`・`height` は、向きを直したあとの元の写真の縦横。画面が、写真を読み込む前に場所を空けておくために返す。
+- 写真の処理・保存・見られる範囲の詳しい決まりは、[写真の機能定義書](features/photo.md) に書いた。
 
 ## 3. 主な制約とインデックス
 
@@ -494,8 +510,8 @@ erDiagram
 | messages | インデックス `(conversation_id, id)` | メッセージを順に読む・前後 5 件を取る |
 | favorites | チェック制約 `user_id <> favorite_user_id` | 自分をお気に入りにしない |
 | reports | インデックス `(status, created_at)` | 未対応の通報の一覧 |
-| message_images・announcement_images・place_images | 一意制約 `(付けた先の ID, sort_order)`。チェック制約 `sort_order BETWEEN 0 AND 3`。外部キーは ON DELETE CASCADE | 1 件に写真を 4 枚まで・同じ順番を二重に使わない。付けた先と一緒に消える |
-| question_images | 一意制約 `(question_id, part, sort_order)`。チェック制約 `sort_order BETWEEN 0 AND 3`、`part IN ('QUESTION', 'ANSWER')`。外部キーは ON DELETE CASCADE | 質問・回答それぞれに写真を 4 枚まで |
+| message_images・announcement_images・place_images | 一意制約 `(付けた先の ID, sort_order)`。チェック制約 `sort_order >= 0`、`width > 0`、`height > 0`。外部キーは ON DELETE CASCADE | 同じ順番を二重に使わない。付けた先と一緒に消える。4 枚までは、消した写真を数えないので、アプリで付けた先の行をロックしてから数える（[写真の機能定義書 5.4](features/photo.md#54-写真を足す消す)） |
+| question_images | 一意制約 `(question_id, part, sort_order)`。チェック制約 `sort_order >= 0`、`width > 0`、`height > 0`、`part IN ('QUESTION', 'ANSWER')`。外部キーは ON DELETE CASCADE | 質問・回答それぞれの順番。4 枚までは上と同じくアプリで確かめる |
 | messages・questions | チェック制約は付けない（本文が空かどうかと写真の枚数は、別のテーブルにまたがるため） | 「本文か写真のどちらかは必須」はアプリで確かめる |
 
 ## 4. テーブル一覧
