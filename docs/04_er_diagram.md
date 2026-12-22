@@ -35,9 +35,13 @@ erDiagram
         varchar email UK "NULL可（子ども）小文字"
         boolean email_verified "招待から登録したらtrue"
         varchar login_id UK "NULL可（子ども用）小文字"
-        varchar name "名前"
-        varchar name_kana "ふりがな（検索用）"
-        varchar phone "携帯番号 NULL可"
+        varchar family_name "姓"
+        varchar given_name "名"
+        varchar family_name_kana "姓のふりがな"
+        varchar given_name_kana "名のふりがな"
+        varchar name "姓 名（表示・検索用）"
+        varchar name_kana "ふりがなの姓 名（検索用）"
+        varchar phone "携帯番号 NULL可（事務局・指導者）"
         boolean phone_public "連絡先に載せるか"
         timestamptz created_at
         timestamptz updated_at
@@ -399,6 +403,7 @@ erDiagram
 
 ### 2.1.1 ログインまわりは Better Auth のテーブルに合わせる
 - `users`・`accounts`・`sessions`・`verifications` は、Better Auth の user・account・session・verification にあたる。`users.login_id` は username プラグインの列に割り当てる。
+- 名前は本名のフルネームを、姓・名に分けて持つ（[アカウントの機能定義書 5.1](features/account.md#51-入力の決まり)）。Better Auth は `name` の列を必須とするので、`name` には「姓 名」を入れ、表示とユーザー検索にも使う。`name_kana` も同じ。姓・名とずれないよう、チェック制約で守る。
 - パスワードのハッシュは `users` ではなく `accounts` に持つ。名前などを読む処理から、ハッシュを読めないようにできる。
 - `rate_limits` は、回数の制限を「IP アドレス＋アカウント」で数えるために自分で作る（Better Auth の標準では数えられない）。詳しくは [アカウントの機能定義書 5.6](features/account.md#56-回数の制限)。
 
@@ -463,6 +468,7 @@ erDiagram
 | テーブル | 制約・インデックス | 目的 |
 |---------|------------------|------|
 | users | `email` と `login_id` にそれぞれ一意制約（NULL は重複可）。チェック制約：`email` と `login_id` のどちらかは必須 | ログインの手段を必ず持たせる |
+| users | チェック制約：`login_id ~ '^[a-z0-9]{4,20}$'`、`name = family_name \|\| ' ' \|\| given_name`、`name_kana = family_name_kana \|\| ' ' \|\| given_name_kana` | ログイン ID を半角の英数字だけにする・表示用の名前を姓・名とずらさない |
 | accounts | 一意制約 `(provider_id, account_id)`、`(user_id)` | パスワードを 1 人に 1 つにする |
 | sessions | インデックス `(user_id)` | その人のセッションをまとめて消す |
 | verifications | インデックス `(identifier)` | 再設定のリンクを探す |
