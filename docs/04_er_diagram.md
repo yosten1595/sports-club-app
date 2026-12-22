@@ -26,17 +26,22 @@ erDiagram
     users ||--o{ invitations : "招待する"
     departments ||--o{ invitations : "招待先"
     users ||--o{ role_change_logs : "変更した人・された人"
-    users ||--o{ refresh_tokens : "ログイン中の端末"
-    users ||--o{ password_reset_tokens : "再設定"
+    users ||--o{ invitations : "結び付ける保護者"
+    users ||--|| accounts : "パスワード"
+    users ||--o{ sessions : "ログイン中の端末"
 
     users {
         bigint id PK
-        varchar email UK "NULL可（生徒）"
-        varchar login_id UK "NULL可（生徒用）"
-        varchar password_hash "BCrypt"
-        varchar name "名前"
-        varchar name_kana "ふりがな（検索用）"
-        varchar phone "携帯番号 NULL可"
+        varchar email UK "NULL可（子ども）小文字"
+        boolean email_verified "招待から登録したらtrue"
+        varchar login_id UK "NULL可（子ども用）小文字"
+        varchar family_name "姓"
+        varchar given_name "名"
+        varchar family_name_kana "姓のふりがな"
+        varchar given_name_kana "名のふりがな"
+        varchar name "姓 名（表示・検索用）"
+        varchar name_kana "ふりがなの姓 名（検索用）"
+        varchar phone "携帯番号 NULL可（事務局・指導者）"
         boolean phone_public "連絡先に載せるか"
         timestamptz created_at
         timestamptz updated_at
@@ -73,7 +78,9 @@ erDiagram
         bigint department_id FK "部門なし・事務局の招待はNULL"
         varchar role
         char token_hash UK "SHA-256"
-        bigint invited_by FK
+        bigint guardian_id FK "結び付ける保護者 NULL可"
+        bigint invited_by FK "最初の事務局はNULL"
+        timestamptz sent_at "メールを送れた日時 NULL可"
         timestamptz expires_at
         timestamptz accepted_at "NULL可"
         timestamptz revoked_at "NULL可"
@@ -82,7 +89,7 @@ erDiagram
 
     role_change_logs {
         bigint id PK
-        bigint actor_id FK "操作した事務局"
+        bigint actor_id FK "操作した人 最初の事務局はNULL"
         bigint target_user_id FK "対象の人"
         varchar action "GRANT/REVOKE"
         bigint department_id "NULL可"
@@ -90,23 +97,41 @@ erDiagram
         timestamptz created_at
     }
 
-    refresh_tokens {
+    accounts {
         bigint id PK
         bigint user_id FK
-        char token_hash UK
-        uuid family_id
-        timestamptz expires_at
-        timestamptz revoked_at
+        varchar provider_id "常にcredential"
+        varchar account_id "user_idと同じ値"
+        varchar password "ハッシュ（scrypt）"
         timestamptz created_at
+        timestamptz updated_at
     }
 
-    password_reset_tokens {
+    sessions {
         bigint id PK
         bigint user_id FK
-        char token_hash UK
+        varchar token UK
+        varchar ip_address "NULL可"
+        varchar user_agent "NULL可"
         timestamptz expires_at
-        timestamptz used_at
         timestamptz created_at
+        timestamptz updated_at
+    }
+
+    verifications {
+        bigint id PK
+        varchar identifier "再設定のリンク（ハッシュ）"
+        varchar value "user_id"
+        timestamptz expires_at
+        timestamptz created_at
+        timestamptz updated_at
+    }
+
+    rate_limits {
+        char key_hash PK "数える単位のハッシュ"
+        integer count
+        timestamptz window_started_at
+        timestamptz expires_at
     }
 ```
 
@@ -373,8 +398,14 @@ erDiagram
   - 「クラブ全体の情報を見られる人」は「CLUB_MEMBER の行を持つ人」と 1 つの条件で書ける。部門が閉鎖しても CLUB_MEMBER の行は残るので、クラブ全体の情報は見続けられる。
   - CLUB_MEMBER の行を消す（クラブをやめる）ときは、同じトランザクションで部門の所属も消す。
 - 決まりは DB の制約でも守る（3. 参照）。「事務局・クラブ会員のロールなら部門は NULL、それ以外なら部門が必須」をチェック制約にする。
-- 子どもかどうかはロールではなく、`guardian_students` の子として結び付いているかで決める。部門の生徒も、部門なしの子どもも、同じ「子どもの制限」（見ることと自分の出欠の回答だけ）をかけられる。
+- 子どもかどうかは、**`guardian_students` の子として結び付いているか、または `role = 'STUDENT'` の所属を持つか**で決める。保護者のいない生徒も、部門なしの子どもも、同じ「子どもの制限」（見ることと自分の出欠の回答だけ）をかけられる。
 - 事務局が 0 人になる操作は、アプリで「外したあとに事務局が 1 人以上残るか」を確かめる。同時に 2 人の事務局がお互いを外すと 0 人になりうるので、**事務局の行をロックしてから**数える。
+
+### 2.1.1 ログインまわりは Better Auth のテーブルに合わせる
+- `users`・`accounts`・`sessions`・`verifications` は、Better Auth の user・account・session・verification にあたる。`users.login_id` は username プラグインの列に割り当てる。
+- 名前は本名のフルネームを、姓・名に分けて持つ（[アカウントの機能定義書 5.1](features/account.md#51-入力の決まり)）。Better Auth は `name` の列を必須とするので、`name` には「姓 名」を入れ、表示とユーザー検索にも使う。`name_kana` も同じ。姓・名とずれないよう、チェック制約で守る。
+- パスワードのハッシュは `users` ではなく `accounts` に持つ。名前などを読む処理から、ハッシュを読めないようにできる。
+- `rate_limits` は、回数の制限を「IP アドレス＋アカウント」で数えるために自分で作る（Better Auth の標準では数えられない）。詳しくは [アカウントの機能定義書 5.6](features/account.md#56-回数の制限)。
 
 ### 2.2 部門で見られる範囲は、所属から判断する
 - API は「ログイン中のユーザーが、その部門に所属しているか（または事務局か）」を `memberships` で確かめる。予定・連絡・質問・Q&A はすべて `department_id` を持つので、同じ判断で済む。
@@ -437,6 +468,13 @@ erDiagram
 | テーブル | 制約・インデックス | 目的 |
 |---------|------------------|------|
 | users | `email` と `login_id` にそれぞれ一意制約（NULL は重複可）。チェック制約：`email` と `login_id` のどちらかは必須 | ログインの手段を必ず持たせる |
+| users | チェック制約：`login_id ~ '^[a-z0-9]{4,20}$'`、`name = family_name \|\| ' ' \|\| given_name`、`name_kana = family_name_kana \|\| ' ' \|\| given_name_kana` | ログイン ID を半角の英数字だけにする・表示用の名前を姓・名とずらさない |
+| accounts | 一意制約 `(provider_id, account_id)`、`(user_id)` | パスワードを 1 人に 1 つにする |
+| sessions | インデックス `(user_id)` | その人のセッションをまとめて消す |
+| verifications | インデックス `(identifier)` | 再設定のリンクを探す |
+| rate_limits | インデックス `(expires_at)` | 期限を過ぎた行を消す |
+| invitations | 部分一意インデックス `(email) WHERE accepted_at IS NULL AND revoked_at IS NULL` | 同じアドレスへの招待を 1 つだけにする |
+| invitations | チェック制約：ロールと部門の組み合わせ（memberships と同じ）。`guardian_id` があるのは `role IN ('STUDENT', 'CLUB_MEMBER')` のときだけ | 間違った組み合わせの招待を作らない |
 | users | `name_kana`・`name` に pg_trgm の GIN インデックス | 入力中の候補表示（部分一致）を速くする |
 | memberships | 一意制約 `(user_id, department_id, role)`。部門が NULL の行用に部分一意インデックス `(user_id, role) WHERE department_id IS NULL` | 同じ所属を二重に付けない（NULL は一意制約で重複を防げないため） |
 | memberships | チェック制約：`role IN ('OFFICE', 'CLUB_MEMBER')` なら `department_id IS NULL`、それ以外なら `department_id IS NOT NULL` | 事務局・クラブ会員と部門のロールの取り違えを防ぐ |
@@ -468,8 +506,10 @@ erDiagram
 | | guardian_students | 保護者と生徒の親子 | ACC-02, ATT-01 |
 | | invitations | 招待 | ADM-03, ACC-01 |
 | | role_change_logs | 権限変更の記録 | ADM-05 |
-| | refresh_tokens | ログイン中の端末 | ACC-03 |
-| | password_reset_tokens | パスワードの再設定 | ACC-04 |
+| | accounts | パスワード | ACC-01〜04 |
+| | sessions | ログイン中の端末 | ACC-03 |
+| | verifications | パスワードの再設定のリンク | ACC-04 |
+| | rate_limits | 回数の制限 | ACC-01, ACC-03, ACC-04 |
 | 予定・出欠 | events | 予定 | SCH |
 | | places | 施設（活動場所） | ADM-10, SCH-01 |
 | | place_images | 施設の写真 | ADM-10, SCH-01 |
@@ -491,7 +531,7 @@ erDiagram
 | | reports | 通報 | MSG-06, ADM-06 |
 | | report_actions | 通報への対応の記録 | ADM-06 |
 
-合計 29 テーブル。各テーブルの列の詳しい定義（型・NULL・既定値）は、実装の前に追記する。
+合計 31 テーブル。各テーブルの列の詳しい定義（型・NULL・既定値）は、実装の前に追記する。
 
 ## 5. 今後決めること
 
