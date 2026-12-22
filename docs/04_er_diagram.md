@@ -90,10 +90,11 @@ erDiagram
     role_change_logs {
         bigint id PK
         bigint actor_id FK "操作した人 最初の事務局はNULL"
-        bigint target_user_id FK "対象の人"
-        varchar action "GRANT/REVOKE"
+        bigint target_user_id FK "対象の人（親子では子）"
+        varchar action "GRANT/REVOKE/LINK/UNLINK/PASSWORD_RESET"
         bigint department_id "NULL可"
-        varchar role
+        varchar role "GRANT・REVOKEのときだけ"
+        bigint related_user_id FK "親子の保護者 LINK・UNLINKのときだけ"
         timestamptz created_at
     }
 
@@ -404,6 +405,7 @@ erDiagram
 ### 2.1.1 ログインまわりは Better Auth のテーブルに合わせる
 - `users`・`accounts`・`sessions`・`verifications` は、Better Auth の user・account・session・verification にあたる。`users.login_id` は username プラグインの列に割り当てる。
 - 名前は本名のフルネームを、姓・名に分けて持つ（[アカウントの機能定義書 5.1](features/account.md#51-入力の決まり)）。Better Auth は `name` の列を必須とするので、`name` には「姓 名」を入れ、表示とユーザー検索にも使う。`name_kana` も同じ。姓・名とずれないよう、チェック制約で守る。
+- ほかの人の名前を出す画面のために、`users` から見せてよい列（名前・ふりがな）だけを出すビュー `user_directory` と、所属を出す `membership_directory` を作る。メールアドレス・電話番号・ログイン ID は、ふつうの処理用の DB のユーザーからは自分・自分の子・事務局の分しか読めない（[組織の機能定義書 9 章](features/organization.md#9-dbrlsで守る範囲)）。ビューはテーブルの数に入れない。
 - パスワードのハッシュは `users` ではなく `accounts` に持つ。名前などを読む処理から、ハッシュを読めないようにできる。
 - `rate_limits` は、回数の制限を「IP アドレス＋アカウント」で数えるために自分で作る（Better Auth の標準では数えられない）。詳しくは [アカウントの機能定義書 5.6](features/account.md#56-回数の制限)。
 
@@ -434,7 +436,7 @@ erDiagram
 - この形は「トランザクショナル・アウトボックス」と呼ばれる。連絡が保存されたのに通知が作られない、ということが起きない。
 
 ### 2.7 記録は消さない・書き換えない
-- `role_change_logs` と `report_actions` は、追加だけを行い、更新・削除はしない。アプリの DB ユーザーに UPDATE・DELETE の権限を与えない設定にする案もある。
+- `role_change_logs` と `report_actions` は、追加だけを行い、更新・削除はしない。`role_change_logs` は、アプリの DB ユーザーに UPDATE・DELETE の権限を与えない（[組織の機能定義書 5.6](features/organization.md#56-権限変更の記録)）。`report_actions` も同じにするかは report.md で決める。
 - ユーザーは論理削除（`deleted_at`）、予定は中止（`canceled_at`）、部門は閉鎖（`closed_at`、2.9）にし、過去の記録から参照できるようにする。
 
 ### 2.8 通報の「前後 5 件」は、その場で取り出す
@@ -480,6 +482,7 @@ erDiagram
 | memberships | チェック制約：`role IN ('OFFICE', 'CLUB_MEMBER')` なら `department_id IS NULL`、それ以外なら `department_id IS NOT NULL` | 事務局・クラブ会員と部門のロールの取り違えを防ぐ |
 | club_settings | チェック制約 `id = 1` | クラブの設定を 1 行だけにする |
 | guardian_students | チェック制約 `guardian_id <> student_id` | 自分を自分の子にしない |
+| role_change_logs | チェック制約：`GRANT`・`REVOKE` なら `role` が必須で `related_user_id` は NULL、`LINK`・`UNLINK` なら `related_user_id` が必須で `role` は NULL、`PASSWORD_RESET` ならどちらも NULL。インデックス `(target_user_id, id)` | 記録の形をそろえる・人で絞り込む |
 | events | インデックス `(department_id, starts_at)`。全体の予定用に部分インデックス `(starts_at) WHERE department_id IS NULL` | カレンダーの表示（全体と部門を重ねて取る） |
 | events | チェック制約 `ends_at > starts_at`、`place_mode = 'RAIN'` なら `place_rain_id IS NOT NULL`、`place_rain_id <> place_normal_id` | 雨天時の場所がないのに切り替えない・同じ施設を雨天時に選ばない |
 | places | `name` に一意制約。インデックス `(retired_at)` | 同じ正式名称を二重に登録しない・使用中の施設を取り出す |
@@ -505,7 +508,7 @@ erDiagram
 | | memberships | 所属（ユーザー × 範囲 × ロール） | ADM-04 |
 | | guardian_students | 保護者と生徒の親子 | ACC-02, ATT-01 |
 | | invitations | 招待 | ADM-03, ACC-01 |
-| | role_change_logs | 権限変更の記録 | ADM-05 |
+| | role_change_logs | 権限変更の記録（所属の付け外し・親子の結び付け・事務局によるパスワードの設定し直し） | ADM-05 |
 | | accounts | パスワード | ACC-01〜04 |
 | | sessions | ログイン中の端末 | ACC-03 |
 | | verifications | パスワードの再設定のリンク | ACC-04 |
