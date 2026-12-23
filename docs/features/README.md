@@ -14,7 +14,7 @@
 | 1 | [account.md](account.md) | 招待・登録・ログイン・子どものアカウント・プロフィール | ACC-01〜06、ADM-03 | 作成済み |
 | 2 | [organization.md](organization.md) | 部門・ロール・親子・権限変更の記録・クラブの代表番号・名簿 | ADM-02、04、05、07〜09、11 | 作成済み |
 | 3 | [photo.md](photo.md) | 写真の共通の決まり | F-25 の共通部分 | 作成済み |
-| 4 | facility.md | 施設の管理 | ADM-10 | 未作成 |
+| 4 | facility.md | 施設の管理・施設の状況・施設の情報共有 | ADM-10、SCH-08、SCH-09 | 未作成 |
 | 5 | schedule.md | 予定の登録・雨天時への切り替え | SCH-01、02、05、07 | 未作成 |
 | 6 | calendar-contacts.md | カレンダー・連絡先 | SCH-03、04 | 未作成 |
 | 7 | notification.md | 通知の送信と設定 | NTC-04、05 | 未作成 |
