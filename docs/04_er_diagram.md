@@ -287,6 +287,8 @@ erDiagram
     departments ||--o{ faqs : "Q&Aを持つ"
     questions |o--o| faqs : "もとの質問"
     users ||--o{ notifications : "通知を受け取る"
+    notifications ||--o{ notification_deliveries : "送る先"
+    push_subscriptions |o--o{ notification_deliveries : "Web Pushの端末"
     users ||--o{ push_subscriptions : "Web Pushの登録"
     users ||--o{ notification_settings : "通知の設定"
     announcements ||--o{ announcement_images : "写真（最大4枚）"
@@ -364,12 +366,26 @@ erDiagram
         bigint id PK
         bigint user_id FK
         varchar type "ANNOUNCEMENT/EVENT/REMINDER/ANSWER/MESSAGE/REPORT/FACILITY"
+        varchar source_key "操作の印（1人1通）"
+        varchar title
+        text body
+        varchar link "開く画面（/events/12）"
+        boolean is_urgent "緊急連絡"
+        timestamptz created_at
+        timestamptz read_at "ベルの既読 NULL可"
+    }
+
+    notification_deliveries {
+        bigint id PK
+        bigint notification_id FK
         varchar channel "EMAIL/PUSH"
-        jsonb payload
-        varchar status "PENDING/SENT/FAILED"
+        bigint push_subscription_id FK "PUSHのとき NULL可"
+        varchar status "PENDING/SENT/FAILED/SKIPPED"
         smallint attempts "送った回数"
         timestamptz next_attempt_at
         timestamptz sent_at
+        varchar failure_reason "TEMPORARY/INVALID_ADDRESS/REJECTED NULL可"
+        timestamptz resolved_at "事務局が対応済み NULL可"
         timestamptz created_at
     }
 
@@ -518,7 +534,9 @@ erDiagram
 
 ### 2.6 通知は、いったん表に書いてから後ろで送る（notifications）
 - 連絡を送る処理の中でメールを送ると、メールのサーバーが遅いと画面も待たされ、失敗すると連絡そのものが失敗する。
-- そのため、連絡を保存するときに**同じトランザクションで** `notifications` に「送るべき通知」を書く。別の処理（定期実行）が `PENDING` のものを送り、失敗したら `attempts` を増やして `next_attempt_at` を後ろにずらす。決めた回数失敗したら `FAILED` にして、事務局の画面（ADM-01）に出す。
+- そのため、連絡を保存するときに**同じトランザクションで**、通知（`notifications`。ベルの一覧の 1 行）と、送る先（`notification_deliveries`。メール 1 つと、Web Push の端末ごとに 1 つ）と、送る先ごとの pg-boss のジョブを作る。ワーカーが `PENDING` の送る先を送り、失敗したら `attempts` を増やして `next_attempt_at` を後ろにずらし、ジョブを積み直す。決めた回数失敗したら `FAILED` にして、事務局の画面（SCR-60）に出す。
+- 役割の分け方：**`notification_deliveries` が送った結果の記録の正**で、pg-boss のジョブは「いつ送るか」を持つだけ（ジョブには送る先の ID だけを入れる）。ベルの一覧と送った結果を分けたのは、メール・Web Push を止めている人にもベルの一覧には出すため、また Web Push は端末の数だけ送るため。
+- 1 回の操作で同じ人に 2 件作らないよう、`notifications` に操作の印（`source_key`）を持ち、`(user_id, source_key)` を一意にする（[通知の機能定義書 5.3](features/notification.md#53-1-人-1-通にまとめる)）。
 - この形は「トランザクショナル・アウトボックス」と呼ばれる。連絡が保存されたのに通知が作られない、ということが起きない。
 
 ### 2.7 記録は消さない・書き換えない
@@ -589,7 +607,8 @@ erDiagram
 | places | `name` に一意制約。インデックス `(retired_at)` | 同じ正式名称を二重に登録しない・使用中の施設を取り出す |
 | attendances | 一意制約 `(event_id, user_id)` | 1 人 1 つの回答（上書き） |
 | announcement_recipients | インデックス `(user_id, read_at)` | 自分宛て・未読の連絡の一覧 |
-| notifications | インデックス `(status, next_attempt_at)` | 送るべき通知を取り出す |
+| notifications | 一意制約 `(user_id, source_key)`。インデックス `(user_id, id)`、部分インデックス `(user_id) WHERE read_at IS NULL`、`(created_at)` | 1 人 1 通・ベルの一覧・未読の数・90 日を過ぎた行を消す（[通知の機能定義書 8 章](features/notification.md#8-データ)） |
+| notification_deliveries | インデックス `(status, next_attempt_at)`。部分インデックス `(id) WHERE status = 'FAILED' AND resolved_at IS NULL`。外部キー `notification_id` は ON DELETE CASCADE、`push_subscription_id` は ON DELETE SET NULL | 送るものを取り出す・送れなかった通知の一覧 |
 | conversations | `direct_key` に一意制約（NULL は重複可） | 同じ 2 人の個別メッセージを 1 つにする |
 | conversation_members | インデックス `(user_id, left_at)` | 自分のトーク一覧 |
 | messages | インデックス `(conversation_id, id)` | メッセージを順に読む・前後 5 件を取る |
@@ -633,7 +652,8 @@ erDiagram
 | | questions | 質問と回答 | QA-01, QA-02 |
 | | question_images | 質問・回答の写真 | QA-07 |
 | | faqs | Q&A | QA-03 |
-| | notifications | 送る通知（アウトボックス） | NTC-04 |
+| | notifications | 通知（ベルの一覧） | NTC-04 |
+| | notification_deliveries | 通知の送る先（メール・Web Push の端末ごと。アウトボックス） | NTC-04 |
 | | push_subscriptions | Web Push の登録 | NTC-04 |
 | | notification_settings | 通知の設定 | NTC-05 |
 | メッセージ・通報 | conversations | グループ・個別メッセージ | MSG-01〜03 |

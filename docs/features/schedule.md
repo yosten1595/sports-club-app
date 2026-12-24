@@ -257,7 +257,7 @@
 | 1 人 1 通 | 1 回の保存で作った予定は、1 人に 1 通にまとめる。本文は「新しい予定：1/6(火) 17:00〜19:00 練習（〇〇グラウンド） ほか 2 件」。いちばん早い予定を出し、残りの件数を「ほか N 件」で出す。メールには全部の日付を並べる |
 | 押したとき | 1 件なら予定の詳細（SCR-12）、2 件以上ならいちばん早い予定の月のカレンダー（SCR-11）を開く |
 | 連絡は作らない | 登録では変更の連絡を作らない（連絡の一覧が、登録のたびに埋まらないように） |
-| 通知の種類 | `EVENT`（通知の設定で止められるかは notification.md） |
+| 通知の種類 | `EVENT`（通知の設定で止められる。止めていてもベルの一覧には入る。[通知の機能定義書 5.4](notification.md#54-通知の設定)） |
 | 送り方 | 予定と同じトランザクションで通知のジョブを積む（[技術構成書 5.4](../05_tech_stack.md#54-通知と催促はワーカーが後ろで行う)） |
 | 二重に送ったとき | 画面が作った `requestId` を受け取る。同じ人から同じ `requestId` がもう一度届いたら、新しく作らず、1 回目に作った予定を返す（[API の共通の決まり 7.2](../06_api_conventions.md#72-二重に送ったとき)） |
 
@@ -368,7 +368,7 @@
 | `events` | 予定。`department_id`（全体の予定は NULL）・`title`・`starts_at`・`ends_at`・`place_normal_id`・`place_rain_id`・`place_mode`・`place_switched_at`・`attendance_required`・`attendance_deadline`・`created_by`・`updated_at`・`canceled_at`。この PR で `request_id` を足した |
 | `announcements` | 変更の連絡。`event_id` と、この PR で足した `event_action`（`UPDATE`・`CANCEL`・`UNCANCEL`・`RAIN`・`NORMAL`。予定と関係ない連絡は NULL） |
 | `announcement_images` | 変更の連絡の写真 |
-| `notifications` | `EVENT` の通知。登録の通知の `payload` に、作った予定の ID を全部入れる |
+| `notifications` | `EVENT` の通知。登録の通知は、操作の印（`source_key`）に `requestId` を入れ、同じ保存で作った予定を 1 人 1 通にまとめる（[通知の機能定義書 5.3](notification.md#53-1-人-1-通にまとめる)） |
 
 | 制約・インデックス | 内容 |
 |-------------------|------|
@@ -532,7 +532,7 @@ sequenceDiagram
 | 期間の予定の一覧の API、カレンダーとホームでの日をまたぐ予定・中止の予定の出し方、閉鎖した部門の記録のカレンダー | [calendar-contacts.md](calendar-contacts.md)（決定済み） |
 | 出欠の欄。出欠の回答のメモ（その他の欄）、日時を変えた・出欠を取るのをやめた・中止したときの回答と催促の扱い | attendance.md |
 | 変更の連絡の宛先の数え方・既読、連絡の一覧での出し方（予定の連絡の印） | announcement.md |
-| `EVENT` の通知の設定、登録の通知の 1 人 1 通のまとめ方の仕組み | notification.md |
+| `EVENT` の通知の設定、登録の通知の 1 人 1 通のまとめ方の仕組み | [notification.md 5.3・5.4](notification.md#53-1-人-1-通にまとめる)（決定済み） |
 | 全体の状況（SCR-50）に、今日の切り替え・中止を出すか | dashboard.md |
 
 **将来の拡張**（MVP では作らない）
