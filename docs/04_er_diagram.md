@@ -491,6 +491,7 @@ erDiagram
 - `users`・`accounts`・`sessions`・`verifications` は、Better Auth の user・account・session・verification にあたる。`users.login_id` は username プラグインの列に割り当てる。
 - 名前は本名のフルネームを、姓・名に分けて持つ（[アカウントの機能定義書 5.1](features/account.md#51-入力の決まり)）。Better Auth は `name` の列を必須とするので、`name` には「姓 名」を入れ、表示とユーザー検索にも使う。`name_kana` も同じ。姓・名とずれないよう、チェック制約で守る。
 - ほかの人の名前を出す画面のために、`users` から見せてよい列（名前・ふりがな）だけを出すビュー `user_directory` と、所属を出す `membership_directory` を作る。メールアドレス・電話番号・ログイン ID は、ふつうの処理用の DB のユーザーからは自分・自分の子・事務局の分しか読めない（[組織の機能定義書 9 章](features/organization.md#9-dbrlsで守る範囲)）。ビューはテーブルの数に入れない。
+- 連絡先には、見てよい番号だけを出すビュー `contact_directory`（載せた事務局・閉鎖していない部門の指導者・部門の代表番号）を作る。番号は `phone_public` がオンのときだけ入れる。`departments.representative_phone` は、ふつうの処理用の DB のユーザーに列ごとの読み取りの権限を与えず、このビューから読む（[カレンダー・連絡先の機能定義書 9 章](features/calendar-contacts.md#9-dbrlsで守る範囲)）。
 - パスワードのハッシュは `users` ではなく `accounts` に持つ。名前などを読む処理から、ハッシュを読めないようにできる。
 - `rate_limits` は、回数の制限を「IP アドレス＋アカウント」で数えるために自分で作る（Better Auth の標準では数えられない）。詳しくは [アカウントの機能定義書 5.6](features/account.md#56-回数の制限)。
 

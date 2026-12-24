@@ -312,7 +312,7 @@
 | POST | `/api/users/:id/password` | 事務局 | ログイン ID だけの子のパスワードを設定し直す | − | ADM-04 |
 | GET | `/api/role-change-logs?userId=` | 事務局 | 権限変更の記録（新しい順） | カーソル | ADM-05 |
 
-- クラブの代表番号を見る API は、連絡先と一緒に calendar-contacts.md で書く。
+- クラブの代表番号を見る API は、連絡先の `GET /api/contacts` で兼ねる（[カレンダー・連絡先の機能定義書 7 章](calendar-contacts.md#7-api)）。
 - `leave` で、子ごとの選び方が今の子の一覧と合わない（子が足された・外された）ときは 409 `CONFLICT` を返し、画面を読み込み直してもらう。
 
 **この機能だけのエラーのコード**
@@ -356,7 +356,7 @@
 | テーブル・ビュー | 読める行 | 変えられる行 |
 |---------------|---------|-------------|
 | `club_settings` | 在籍中の人全員 | 事務局だけ |
-| `departments` | 事務局は全部。ほかの人は閉鎖していない部門 | 事務局だけ |
+| `departments` | 事務局は全部。ほかの人は閉鎖していない部門。**代表番号の列は読めない**（`contact_directory` から読む。[カレンダー・連絡先の機能定義書 9 章](calendar-contacts.md#9-dbrlsで守る範囲)） | 事務局だけ |
 | `memberships` | 自分・自分の子の行。事務局は全部 | 事務局だけ |
 | `guardian_students` | 自分が入っている行。事務局は全部。指導者は自部門の生徒の行 | 事務局だけ |
 | `role_change_logs` | 事務局だけ | 追加だけ（事務局の操作のとき）。変える・消すはだれもできない |
@@ -370,7 +370,7 @@
   - `user_directory`：`id`・姓・名・ふりがな・`name`・`name_kana`。在籍中の人だけ。**子どものアカウントは、事務局・その子の保護者・その子と同じ部門の指導者にだけ出す**（子どもはユーザー検索に出さないため）。
   - `membership_directory`：`user_id`・`department_id`・`role`。閉鎖していない部門の所属と、部門なしの所属。`user_directory` に出る人の分だけ。
 - ビューは、作った DB のユーザーの権限で動く。行の条件はビューの中に書き、ログイン中の人の ID はアカウントの機能定義書 9 章と同じ方法で受け取る。
-- 連絡先で電話番号を見せる方法は calendar-contacts.md で決める（このビューには電話番号を入れない）。
+- 連絡先で電話番号を見せる方法は、別のビュー `contact_directory` で決めた（[カレンダー・連絡先の機能定義書 9 章](calendar-contacts.md#9-dbrlsで守る範囲)。このビューには電話番号を入れない）。
 
 **事務局が子のパスワードを設定し直すとき**
 - まず、ふつうの処理用のユーザーで「対象が在籍中のログイン ID だけの子か」を読んで確かめる。そのあとで、ログイン用のユーザーでパスワードを書き、セッションを消す（アカウントの機能定義書 9 章の、子の作成と同じ形）。
@@ -513,8 +513,8 @@ sequenceDiagram
 | 閉鎖の連絡の、宛先の数え方と通知の送り直し | announcement.md・notification.md |
 | やめた人をグループから外すときの、トークの表示（「〇〇さんが退出しました」など） | message.md |
 | ユーザー検索で `user_directory`・`membership_directory` を使うこと | message.md |
-| 連絡先で、事務局・指導者の携帯番号と、部門・クラブの代表番号を見せる方法 | calendar-contacts.md |
-| 閉鎖した部門の過去の記録を、事務局が見る画面の動き | 予定は決めた（[予定の機能定義書 UC-SCH-06](schedule.md#uc-sch-06-閉鎖した部門の予定を見る事務局)。カレンダーは calendar-contacts.md）。連絡は announcement.md、質問は qa.md |
+| 連絡先で、事務局・指導者の携帯番号と、部門・クラブの代表番号を見せる方法 | [calendar-contacts.md 9 章](calendar-contacts.md#9-dbrlsで守る範囲)（決定済み） |
+| 閉鎖した部門の過去の記録を、事務局が見る画面の動き | 予定は決めた（[予定の機能定義書 UC-SCH-06](schedule.md#uc-sch-06-閉鎖した部門の予定を見る事務局)。カレンダーは [calendar-contacts.md 5.8](calendar-contacts.md#58-閉鎖した部門の記録のカレンダー)）。連絡は announcement.md、質問は qa.md |
 
 **将来の拡張**（MVP では作らない）
 
