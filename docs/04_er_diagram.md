@@ -147,6 +147,13 @@ erDiagram
     events ||--o{ attendances : "出欠を持つ"
     users ||--o{ attendances : "出欠の対象の人"
     places ||--o{ place_images : "写真（最大4枚）"
+    places ||--o{ place_statuses : "状況"
+    place_statuses ||--o{ place_status_images : "写真（最大4枚）"
+    place_statuses ||--o{ place_status_logs : "履歴"
+    users ||--o{ place_statuses : "入れる・解決する"
+    places ||--o{ place_notes : "情報共有の書き込み"
+    place_notes ||--o{ place_note_images : "写真（最大4枚）"
+    users ||--o{ place_notes : "書き込む"
 
     events {
         bigint id PK
@@ -189,6 +196,70 @@ erDiagram
         integer height "元の写真の縦 px"
         timestamptz created_at
         timestamptz deleted_at "消した写真 NULLなら残っている"
+    }
+
+    place_statuses {
+        bigint id PK
+        bigint place_id FK
+        varchar stage "UNAVAILABLE/CAUTION"
+        text body "内容"
+        date starts_on "いつから NULL可"
+        date ends_on "いつまで NULL可"
+        bigint created_by FK
+        uuid request_id "二重の送信を防ぐ"
+        timestamptz created_at
+        timestamptz updated_at
+        timestamptz resolved_at "解決 NULLなら未解決"
+        bigint resolved_by FK "NULL可"
+    }
+
+    place_status_images {
+        bigint id PK
+        bigint status_id FK
+        smallint sort_order
+        varchar storage_key
+        varchar thumbnail_key "NULL可"
+        varchar content_type
+        integer width
+        integer height
+        timestamptz created_at
+        timestamptz deleted_at "NULL可"
+    }
+
+    place_status_logs {
+        bigint id PK
+        bigint status_id FK
+        varchar action "CREATE/UPDATE/RESOLVE/REOPEN"
+        varchar stage "操作のあとの値"
+        text body
+        date starts_on "NULL可"
+        date ends_on "NULL可"
+        bigint actor_id FK
+        timestamptz created_at
+    }
+
+    place_notes {
+        bigint id PK
+        bigint place_id FK
+        bigint created_by FK
+        text body "写真があれば空でもよい"
+        timestamptz created_at
+        timestamptz edited_at "NULL可"
+        timestamptz deleted_at "NULL可"
+        bigint deleted_by FK "NULL可"
+    }
+
+    place_note_images {
+        bigint id PK
+        bigint note_id FK
+        smallint sort_order
+        varchar storage_key
+        varchar thumbnail_key "NULL可"
+        varchar content_type
+        integer width
+        integer height
+        timestamptz created_at
+        timestamptz deleted_at "NULL可"
     }
 
     attendances {
@@ -290,7 +361,7 @@ erDiagram
     notifications {
         bigint id PK
         bigint user_id FK
-        varchar type "ANNOUNCEMENT/EVENT/REMINDER/ANSWER/MESSAGE/REPORT"
+        varchar type "ANNOUNCEMENT/EVENT/REMINDER/ANSWER/MESSAGE/REPORT/FACILITY"
         varchar channel "EMAIL/PUSH"
         jsonb payload
         varchar status "PENDING/SENT/FAILED"
@@ -467,6 +538,10 @@ erDiagram
 - 使わなくなった施設は `retired_at` で使用停止にする。外部キーで参照されている施設は DB が削除を拒むので、過去の予定の場所が消えることはない。
 - 施設の数は多くても数十件なので、プルダウンの絞り込みは画面側で行う（使用中の施設を一度にすべて取り出す）。
 - 将来、施設の空き状況との連携（SCH-06）をするときも、この `places` に情報を足せばよい。
+- 施設の状況（SCH-08）は `place_statuses` に、1 つの施設に何件でも持つ（照明の故障と来月の改修が重なることがあるため）。施設の今の状況（使えない・一部使えない・使える）は列に持たず、解決していない状況と今日の日付から、そのつど決める。施設も状況も数十件ほどなので、数えても重くない。
+- 期間は日本時間の日付（`date`）で持つ。「いつまで」は時刻ではなく日で決めるため。どちらも空なら「今から・解決するまで」。
+- 状況はだれでも直せるので、だれが何をしたかを `place_status_logs` に追加だけで残す（`role_change_logs` と同じ考え方）。
+- 施設の状況・情報共有の書き込み（`place_notes`）とその写真は、事務局・指導者だけが読める。`places`・`place_images` は予定の詳細で使うので、在籍中の人全員が読める。詳しい決まりは [施設の機能定義書](features/facility.md) に書いた。
 
 ### 2.11 写真は、付ける先ごとのテーブルに持つ（*_images）
 - 写真は、トーク（`message_images`）・連絡（`announcement_images`）・質問と回答（`question_images`）・施設（`place_images`）の **4 つのテーブル**に分けて持つ。列は SNSーapp の `post_images` と同じ形（保存先のキー・一覧用の小さい版のキー・形式・表示順）にする。
@@ -511,6 +586,10 @@ erDiagram
 | favorites | チェック制約 `user_id <> favorite_user_id` | 自分をお気に入りにしない |
 | reports | インデックス `(status, created_at)` | 未対応の通報の一覧 |
 | message_images・announcement_images・place_images | 一意制約 `(付けた先の ID, sort_order)`。チェック制約 `sort_order >= 0`、`width > 0`、`height > 0`。外部キーは ON DELETE CASCADE | 同じ順番を二重に使わない。付けた先と一緒に消える。4 枚までは、消した写真を数えないので、アプリで付けた先の行をロックしてから数える（[写真の機能定義書 5.4](features/photo.md#54-写真を足す消す)） |
+| place_status_images・place_note_images | 上の写真のテーブルと同じ（一意制約 `(付けた先の ID, sort_order)`、チェック制約、ON DELETE CASCADE） | 写真の共通の形（[写真の機能定義書 8 章](features/photo.md#8-データ)） |
+| place_statuses | チェック制約 `stage IN ('UNAVAILABLE', 'CAUTION')`、`starts_on <= ends_on`（両方あるとき）、`resolved_at` と `resolved_by` は両方 NULL か両方あり。一意制約 `(created_by, request_id)`。インデックス `(place_id, resolved_at)`。外部キーは ON DELETE CASCADE | 状況の形を守る・二重の送信を防ぐ・施設ごとの未解決の状況を取り出す |
+| place_status_logs | チェック制約 `action IN ('CREATE', 'UPDATE', 'RESOLVE', 'REOPEN')`。インデックス `(status_id, created_at)`。外部キーは ON DELETE CASCADE | 履歴の種類を限る・状況ごとの履歴を読む |
+| place_notes | インデックス `(place_id, created_at, id)`。外部キーは ON DELETE CASCADE | 施設ごとの書き込みを新しい順に読む |
 | question_images | 一意制約 `(question_id, part, sort_order)`。チェック制約 `sort_order >= 0`、`width > 0`、`height > 0`、`part IN ('QUESTION', 'ANSWER')`。外部キーは ON DELETE CASCADE | 質問・回答それぞれの順番。4 枚までは上と同じくアプリで確かめる |
 | messages・questions | チェック制約は付けない（本文が空かどうかと写真の枚数は、別のテーブルにまたがるため） | 「本文か写真のどちらかは必須」はアプリで確かめる |
 
@@ -532,6 +611,11 @@ erDiagram
 | 予定・出欠 | events | 予定 | SCH |
 | | places | 施設（活動場所） | ADM-10, SCH-01 |
 | | place_images | 施設の写真 | ADM-10, SCH-01 |
+| | place_statuses | 施設の状況（使えない・一部使えない） | SCH-08 |
+| | place_status_images | 施設の状況の写真 | SCH-08 |
+| | place_status_logs | 施設の状況の履歴 | SCH-08 |
+| | place_notes | 施設の情報共有の書き込み | SCH-09 |
+| | place_note_images | 書き込みの写真 | SCH-09 |
 | | attendances | 出欠（部門の予定・全体の予定） | ATT |
 | 連絡・質問・通知 | announcements | 連絡 | NTC-01 |
 | | announcement_images | 連絡の写真 | NTC-08 |
@@ -550,7 +634,7 @@ erDiagram
 | | reports | 通報 | MSG-06, ADM-06 |
 | | report_actions | 通報への対応の記録 | ADM-06 |
 
-合計 31 テーブル。各テーブルの列の詳しい定義（型・NULL・既定値）は、実装の前に追記する。
+合計 36 テーブル。各テーブルの列の詳しい定義（型・NULL・既定値）は、実装の前に追記する。
 
 ## 5. 今後決めること
 
