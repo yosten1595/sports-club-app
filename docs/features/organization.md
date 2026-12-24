@@ -9,6 +9,7 @@
 | 版 | 内容 |
 |----|------|
 | 0.1 | 初版（2026-12-22） |
+| 0.2 | 閉鎖した部門の過去の予定の見方を、予定の機能定義書で決めたことに合わせた（2026-12-24） |
 
 ---
 
@@ -513,7 +514,7 @@ sequenceDiagram
 | やめた人をグループから外すときの、トークの表示（「〇〇さんが退出しました」など） | message.md |
 | ユーザー検索で `user_directory`・`membership_directory` を使うこと | message.md |
 | 連絡先で、事務局・指導者の携帯番号と、部門・クラブの代表番号を見せる方法 | calendar-contacts.md |
-| 閉鎖した部門の過去の記録を、事務局が見る画面の動き | schedule.md・announcement.md・qa.md |
+| 閉鎖した部門の過去の記録を、事務局が見る画面の動き | 予定は決めた（[予定の機能定義書 UC-SCH-06](schedule.md#uc-sch-06-閉鎖した部門の予定を見る事務局)。カレンダーは calendar-contacts.md）。連絡は announcement.md、質問は qa.md |
 
 **将来の拡張**（MVP では作らない）
 

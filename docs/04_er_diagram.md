@@ -169,6 +169,7 @@ erDiagram
         timestamptz attendance_deadline "NULL可"
         timestamptz reminder_sent_at "催促を送った日時 NULL可"
         bigint created_by FK
+        uuid request_id "二重の送信を防ぐ まとめて登録した予定は同じ値"
         timestamptz created_at
         timestamptz updated_at
         timestamptz canceled_at "中止 NULL可"
@@ -296,6 +297,7 @@ erDiagram
         bigint department_id FK "全体連絡はNULL"
         bigint sender_id FK
         bigint event_id FK "予定の変更・雨天切り替えのとき NULL可"
+        varchar event_action "UPDATE/CANCEL/UNCANCEL/RAIN/NORMAL NULL可"
         varchar title
         text body
         boolean is_urgent "緊急連絡"
@@ -543,6 +545,11 @@ erDiagram
 - 状況はだれでも直せるので、だれが何をしたかを `place_status_logs` に追加だけで残す（`role_change_logs` と同じ考え方）。
 - 施設の状況・情報共有の書き込み（`place_notes`）とその写真は、事務局・指導者だけが読める。`places`・`place_images` は予定の詳細で使うので、在籍中の人全員が読める。詳しい決まりは [施設の機能定義書](features/facility.md) に書いた。
 
+### 2.10.1 予定の変更は連絡として残す
+- 予定を変えて知らせる・中止する・中止を取り消す・雨天時の場所に切り替えるときは、`announcements` に連絡を 1 つ作り、`event_id` と `event_action` で予定と操作を結び付ける。連絡の一覧に残り、既読の仕組み（2.4）をそのまま使えるため。予定の登録は通知だけにし、連絡は作らない。
+- 日付を複数選んでまとめて登録した予定は、1 つずつ別の行にする（あとから 1 つずつ変える・中止するため）。同じ保存で作った予定は同じ `request_id` を持ち、通知は 1 人 1 通にまとめる。
+- 日をまたぐ予定（最長 14 日）も 1 つの行で、`starts_at`・`ends_at` の日付が違うだけ。詳しい決まりは [予定の機能定義書](features/schedule.md) に書いた。
+
 ### 2.11 写真は、付ける先ごとのテーブルに持つ（*_images）
 - 写真は、トーク（`message_images`）・連絡（`announcement_images`）・質問と回答（`question_images`）・施設（`place_images`）の **4 つのテーブル**に分けて持つ。列は SNSーapp の `post_images` と同じ形（保存先のキー・一覧用の小さい版のキー・形式・表示順）にする。
 - 別の案として、1 つの `images` テーブルに「付けた先の種類」と「付けた先の ID」を持たせる方法もある。しかしその方法だと**外部キーを張れず**、付けた先が消えたのに写真だけが残る、ということを DB が防げない。また、「この写真をだれが見られるか」を決めるのに、種類ごとに分岐する処理が必要になる。テーブルを分ければ、写真を見られる人は「付けた先を見られる人」と同じ判断（2.2）で済むため、こちらを選んだ。
@@ -575,7 +582,9 @@ erDiagram
 | guardian_students | チェック制約 `guardian_id <> student_id` | 自分を自分の子にしない |
 | role_change_logs | チェック制約：`GRANT`・`REVOKE` なら `role` が必須で `related_user_id` は NULL、`LINK`・`UNLINK` なら `related_user_id` が必須で `role` は NULL、`PASSWORD_RESET` ならどちらも NULL。インデックス `(target_user_id, id)` | 記録の形をそろえる・人で絞り込む |
 | events | インデックス `(department_id, starts_at)`。全体の予定用に部分インデックス `(starts_at) WHERE department_id IS NULL` | カレンダーの表示（全体と部門を重ねて取る） |
-| events | チェック制約 `ends_at > starts_at`、`place_mode = 'RAIN'` なら `place_rain_id IS NOT NULL`、`place_rain_id <> place_normal_id` | 雨天時の場所がないのに切り替えない・同じ施設を雨天時に選ばない |
+| events | チェック制約 `ends_at > starts_at`、`ends_at <= starts_at + interval '14 days'`、`place_mode IN ('NORMAL', 'RAIN')`、`place_mode = 'RAIN'` なら `place_rain_id IS NOT NULL`、`place_rain_id <> place_normal_id`、`attendance_required` なら `attendance_deadline IS NOT NULL`、`attendance_deadline <= starts_at` | 雨天時の場所がないのに切り替えない・同じ施設を雨天時に選ばない・日をまたぐ予定を 14 日までにする・回答期限を始まりより前にする |
+| events | 一意制約 `(created_by, request_id, starts_at)` | 二重の送信を防ぐ。まとめて登録した予定は同じ `request_id` を持つので、`starts_at` まで含めて一意にする（[予定の機能定義書 8 章](features/schedule.md#8-データ)） |
+| announcements | チェック制約：`event_action` は `event_id` があるときだけ入れる | 予定の変更の連絡の種類を、予定と結び付けて持つ |
 | places | `name` に一意制約。インデックス `(retired_at)` | 同じ正式名称を二重に登録しない・使用中の施設を取り出す |
 | attendances | 一意制約 `(event_id, user_id)` | 1 人 1 つの回答（上書き） |
 | announcement_recipients | インデックス `(user_id, read_at)` | 自分宛て・未読の連絡の一覧 |
