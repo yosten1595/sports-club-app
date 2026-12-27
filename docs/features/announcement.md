@@ -552,7 +552,7 @@ sequenceDiagram
 | 内容 | 決めるところ |
 |------|-------------|
 | SCR-50 に、未読の多い連絡・今日の緊急連絡をどう出すか | dashboard.md |
-| 出欠の催促（`REMINDER`）と連絡の再通知の関係（別のものとして扱う） | attendance.md |
+| 出欠の催促（`REMINDER`）と連絡の再通知の関係（別のものとして扱う） | [attendance.md 5.6](attendance.md#56-自動の催促)（決定済み） |
 
 **将来の拡張**（MVP では作らない）
 

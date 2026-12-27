@@ -167,6 +167,7 @@ erDiagram
         timestamptz place_switched_at "NULL可"
         boolean attendance_required "出欠を取るか"
         timestamptz attendance_deadline "NULL可"
+        timestamptz attendance_opened_at "回答の受付の時刻 NULL可"
         timestamptz reminder_sent_at "催促を送った日時 NULL可"
         bigint created_by FK
         uuid request_id "二重の送信を防ぐ まとめて登録した予定は同じ値"
@@ -267,9 +268,12 @@ erDiagram
         bigint id PK
         bigint event_id FK
         bigint user_id FK "だれの出欠か（部門の予定は生徒、全体の予定は会員）"
-        varchar status "PRESENT/ABSENT"
-        bigint answered_by FK "答えた人（保護者か本人）"
-        timestamptz answered_at
+        varchar status "PRESENT/ABSENT 未回答に戻したらNULL"
+        varchar memo "事情のメモ NULL可"
+        bigint answered_by FK "答えた人（保護者か本人） NULL可"
+        timestamptz answered_at "NULL可"
+        varchar previous_status "未回答に戻す前の出欠 NULL可"
+        timestamptz reset_at "未回答に戻した日時 NULL可"
     }
 ```
 
@@ -613,6 +617,8 @@ erDiagram
 | announcements | 一意制約 `(sender_id, request_id)`（NULL は重複可）。インデックス `(department_id, id)`、全体連絡用の部分インデックス `(id) WHERE department_id IS NULL` | 二重の送信を防ぐ・新しい順の一覧（[連絡の機能定義書 8 章](features/announcement.md#8-データ)） |
 | places | `name` に一意制約。インデックス `(retired_at)` | 同じ正式名称を二重に登録しない・使用中の施設を取り出す |
 | attendances | 一意制約 `(event_id, user_id)` | 1 人 1 つの回答（上書き） |
+| attendances | チェック制約：`status`・`previous_status` は `PRESENT`・`ABSENT` か NULL、`status` が NULL なら `answered_by`・`answered_at`・`memo` も NULL、`status` があれば `answered_by`・`answered_at` もある。インデックス `(user_id, event_id)` | 回答の形を守る・ホームの自分の回答（[出欠の機能定義書 8 章](features/attendance.md#8-データ)） |
+| events | チェック制約：`attendance_required` なら `attendance_opened_at IS NOT NULL`。部分インデックス `(attendance_deadline) WHERE attendance_required AND reminder_sent_at IS NULL AND canceled_at IS NULL` | 催促する予定を探す |
 | announcement_recipients | インデックス `(user_id, read_at)` | 自分宛て・未読の連絡の一覧 |
 | notifications | 一意制約 `(user_id, source_key)`。インデックス `(user_id, id)`、部分インデックス `(user_id) WHERE read_at IS NULL`、`(created_at)` | 1 人 1 通・ベルの一覧・未読の数・90 日を過ぎた行を消す（[通知の機能定義書 8 章](features/notification.md#8-データ)） |
 | notification_deliveries | インデックス `(status, next_attempt_at)`。部分インデックス `(id) WHERE status = 'FAILED' AND resolved_at IS NULL`。外部キー `notification_id` は ON DELETE CASCADE、`push_subscription_id` は ON DELETE SET NULL | 送るものを取り出す・送れなかった通知の一覧 |
@@ -677,4 +683,4 @@ erDiagram
 
 | 内容 | 案 |
 |------|-----|
-| 出欠の回答の履歴を残すか | 初回は最後の回答とだれが答えたかだけを持つ。行き違いの調査が必要になったら履歴のテーブルを足す |
+| 出欠の回答の履歴を残すか | 初回は最後の回答とだれが答えたか、日時が変わって未回答に戻す前の出欠（`previous_status`）だけを持つ。行き違いの調査が必要になったら履歴のテーブルを足す（[出欠の機能定義書 13 章](features/attendance.md#13-ほかの機能定義書で決めること将来の拡張)） |
