@@ -303,7 +303,12 @@ erDiagram
         varchar title
         text body
         boolean is_urgent "緊急連絡"
+        uuid request_id "二重の送信を防ぐ NULL可"
         timestamptz created_at
+        timestamptz updated_at
+        timestamptz edited_at "直したとき NULL可"
+        integer renotify_count "再通知の回数"
+        timestamptz last_renotified_at "NULL可"
     }
 
     announcement_images {
@@ -526,6 +531,7 @@ erDiagram
 - 既読・未読を「部門のメンバー − 読んだ人」で毎回計算すると、**送ったあとに部門に入った人が「未読」に入ってしまう**。
 - そのため、送った時点のメンバーを `announcement_recipients` に書き、`read_at` で既読を持つ。未読の人の一覧は `read_at IS NULL` で取れる。
 - 300 人規模なら、全体連絡でも 1 回に 300 行なので問題ない。
+- 宛先と既読は数えるためのもので、だれが連絡を見られるかは、今の所属で決める（あとから部門に入った人も前の連絡を見られるが、宛先ではないので未読にならない）。子どもの既読・保護者の印・再通知の決まりは [連絡の機能定義書](features/announcement.md) に書いた。
 
 ### 2.5 グループと個別メッセージを 1 つの仕組みにする（conversations）
 - グループも個別メッセージも「メンバーがいて、メッセージが並ぶ場所」なので、`conversations` の `type`（GROUP / DIRECT）で分ける。トーク一覧・既読・通報を 1 つの作りで扱える。
@@ -603,7 +609,8 @@ erDiagram
 | events | インデックス `(department_id, starts_at)`。全体の予定用に部分インデックス `(starts_at) WHERE department_id IS NULL` | カレンダーの表示（全体と部門を重ねて取る） |
 | events | チェック制約 `ends_at > starts_at`、`ends_at <= starts_at + interval '14 days'`、`place_mode IN ('NORMAL', 'RAIN')`、`place_mode = 'RAIN'` なら `place_rain_id IS NOT NULL`、`place_rain_id <> place_normal_id`、`attendance_required` なら `attendance_deadline IS NOT NULL`、`attendance_deadline <= starts_at` | 雨天時の場所がないのに切り替えない・同じ施設を雨天時に選ばない・日をまたぐ予定を 14 日までにする・回答期限を始まりより前にする |
 | events | 一意制約 `(created_by, request_id, starts_at)` | 二重の送信を防ぐ。まとめて登録した予定は同じ `request_id` を持つので、`starts_at` まで含めて一意にする（[予定の機能定義書 8 章](features/schedule.md#8-データ)） |
-| announcements | チェック制約：`event_action` は `event_id` があるときだけ入れる | 予定の変更の連絡の種類を、予定と結び付けて持つ |
+| announcements | チェック制約：`event_action` は `event_id` があるときだけ入れる、`event_id` があれば `is_urgent` はオフ、`renotify_count >= 0`、`last_renotified_at` は `renotify_count > 0` のときだけ | 予定の変更の連絡の種類を、予定と結び付けて持つ・再通知の記録の形を守る |
+| announcements | 一意制約 `(sender_id, request_id)`（NULL は重複可）。インデックス `(department_id, id)`、全体連絡用の部分インデックス `(id) WHERE department_id IS NULL` | 二重の送信を防ぐ・新しい順の一覧（[連絡の機能定義書 8 章](features/announcement.md#8-データ)） |
 | places | `name` に一意制約。インデックス `(retired_at)` | 同じ正式名称を二重に登録しない・使用中の施設を取り出す |
 | attendances | 一意制約 `(event_id, user_id)` | 1 人 1 つの回答（上書き） |
 | announcement_recipients | インデックス `(user_id, read_at)` | 自分宛て・未読の連絡の一覧 |
