@@ -303,7 +303,7 @@ erDiagram
         bigint department_id FK "全体連絡はNULL"
         bigint sender_id FK
         bigint event_id FK "予定の変更・雨天切り替えのとき NULL可"
-        varchar event_action "UPDATE/CANCEL/UNCANCEL/RAIN/NORMAL NULL可"
+        varchar event_action "UPDATE/CANCEL/UNCANCEL/RAIN/NORMAL/PARTICIPANTS NULL可"
         varchar title
         text body
         boolean is_urgent "緊急連絡"
@@ -578,6 +578,7 @@ erDiagram
 - 予定を変えて知らせる・中止する・中止を取り消す・雨天時の場所に切り替えるときは、`announcements` に連絡を 1 つ作り、`event_id` と `event_action` で予定と操作を結び付ける。連絡の一覧に残り、既読の仕組み（2.4）をそのまま使えるため。予定の登録は通知だけにし、連絡は作らない。
 - 日付を複数選んでまとめて登録した予定は、1 つずつ別の行にする（あとから 1 つずつ変える・中止するため）。同じ保存で作った予定は同じ `request_id` を持ち、通知は 1 人 1 通にまとめる。
 - 日をまたぐ予定（最長 14 日）も 1 つの行で、`starts_at`・`ends_at` の日付が違うだけ。詳しい決まりは [予定の機能定義書](features/schedule.md) に書いた。
+- 予定に来ている人（出席・未回答の人と、その保護者）にだけ送る**参加者への連絡**も、`event_id` に予定、`event_action` に `PARTICIPANTS` を入れた連絡にする。宛先の決め方は [連絡の機能定義書 5.13](features/announcement.md#513-予定の参加者への連絡)。
 
 ### 2.11 写真は、付ける先ごとのテーブルに持つ（*_images）
 - 写真は、トーク（`message_images`）・連絡（`announcement_images`）・質問と回答（`question_images`）・施設（`place_images`）の **4 つのテーブル**に分けて持つ。列は SNSーapp の `post_images` と同じ形（保存先のキー・一覧用の小さい版のキー・形式・表示順）にする。
@@ -613,7 +614,7 @@ erDiagram
 | events | インデックス `(department_id, starts_at)`。全体の予定用に部分インデックス `(starts_at) WHERE department_id IS NULL` | カレンダーの表示（全体と部門を重ねて取る） |
 | events | チェック制約 `ends_at > starts_at`、`ends_at <= starts_at + interval '14 days'`、`place_mode IN ('NORMAL', 'RAIN')`、`place_mode = 'RAIN'` なら `place_rain_id IS NOT NULL`、`place_rain_id <> place_normal_id`、`attendance_required` なら `attendance_deadline IS NOT NULL`、`attendance_deadline <= starts_at` | 雨天時の場所がないのに切り替えない・同じ施設を雨天時に選ばない・日をまたぐ予定を 14 日までにする・回答期限を始まりより前にする |
 | events | 一意制約 `(created_by, request_id, starts_at)` | 二重の送信を防ぐ。まとめて登録した予定は同じ `request_id` を持つので、`starts_at` まで含めて一意にする（[予定の機能定義書 8 章](features/schedule.md#8-データ)） |
-| announcements | チェック制約：`event_action` は `event_id` があるときだけ入れる、`event_id` があれば `is_urgent` はオフ、`renotify_count >= 0`、`last_renotified_at` は `renotify_count > 0` のときだけ | 予定の変更の連絡の種類を、予定と結び付けて持つ・再通知の記録の形を守る |
+| announcements | チェック制約：`event_action` は `event_id` があるときだけ入れる（`event_id` があれば必ず入れる）、`event_id` があり `event_action` が `PARTICIPANTS` でなければ `is_urgent` はオフ、`renotify_count >= 0`、`last_renotified_at` は `renotify_count > 0` のときだけ | 予定の変更の連絡の種類を、予定と結び付けて持つ・再通知の記録の形を守る |
 | announcements | 一意制約 `(sender_id, request_id)`（NULL は重複可）。インデックス `(department_id, id)`、全体連絡用の部分インデックス `(id) WHERE department_id IS NULL` | 二重の送信を防ぐ・新しい順の一覧（[連絡の機能定義書 8 章](features/announcement.md#8-データ)） |
 | places | `name` に一意制約。インデックス `(retired_at)` | 同じ正式名称を二重に登録しない・使用中の施設を取り出す |
 | attendances | 一意制約 `(event_id, user_id)` | 1 人 1 つの回答（上書き） |
