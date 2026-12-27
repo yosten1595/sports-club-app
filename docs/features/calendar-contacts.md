@@ -432,7 +432,7 @@ sequenceDiagram
 | ホームの出欠ボタン（自分と子の回答・回答期限）を、期間の一覧に足すか、別に取るか | [attendance.md 5.7](attendance.md#57-ホームの出欠ボタン)（決定済み。別に取る） |
 | ホームの未読の連絡・緊急の連絡 | [announcement.md 5.10](announcement.md#510-ホームの連絡)（決定済み） |
 | 事務局のホーム（全体の状況）に、今日の予定・切り替え・中止を出すか | dashboard.md |
-| 連絡・Q&A で範囲の切り替え（5.1）を使うときの決まり | 連絡は [announcement.md 5.9](announcement.md#59-連絡の一覧と範囲の切り替え)（決定済み）。Q&A は qa.md |
+| 連絡・Q&A で範囲の切り替え（5.1）を使うときの決まり | 連絡は [announcement.md 5.9](announcement.md#59-連絡の一覧と範囲の切り替え)（決定済み）。Q&A は [qa.md 5.13](qa.md#513-範囲の切り替え)（決定済み） |
 
 **将来の拡張**（MVP では作らない）
 
