@@ -3,7 +3,7 @@
 | 項目 | 内容 |
 |------|------|
 | 対象の機能 | SCH-03 カレンダー、SCH-04 連絡先 |
-| 対象の画面 | SCR-11 カレンダー、SCR-10 ホームの「次の予定」、SCR-14 連絡先。予定の詳細（SCR-12）と登録（SCR-13）は [schedule.md](schedule.md)、ホームの出欠ボタンは attendance.md、ホームの連絡は announcement.md |
+| 対象の画面 | SCR-11 カレンダー、SCR-10 ホームの「次の予定」、SCR-14 連絡先。予定の詳細（SCR-12）と登録（SCR-13）は [schedule.md](schedule.md)、ホームの出欠ボタンは attendance.md、ホームの連絡は [announcement.md](announcement.md) |
 | 対象のテーブル | 読むだけ：`events`・`places`・`departments`・`memberships`・`club_settings`・`users`。電話番号を見せるビュー `contact_directory` をこの PR で決めた |
 
 | 版 | 内容 |
@@ -430,9 +430,9 @@ sequenceDiagram
 | 内容 | 決めるところ |
 |------|-------------|
 | ホームの出欠ボタン（自分と子の回答・回答期限）を、期間の一覧に足すか、別に取るか | attendance.md |
-| ホームの未読の連絡・緊急の連絡 | announcement.md |
+| ホームの未読の連絡・緊急の連絡 | [announcement.md 5.10](announcement.md#510-ホームの連絡)（決定済み） |
 | 事務局のホーム（全体の状況）に、今日の予定・切り替え・中止を出すか | dashboard.md |
-| 連絡・Q&A で範囲の切り替え（5.1）を使うときの決まり | announcement.md・qa.md |
+| 連絡・Q&A で範囲の切り替え（5.1）を使うときの決まり | 連絡は [announcement.md 5.9](announcement.md#59-連絡の一覧と範囲の切り替え)（決定済み）。Q&A は qa.md |
 
 **将来の拡張**（MVP では作らない）
 

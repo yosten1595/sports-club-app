@@ -18,7 +18,7 @@
 | 5 | [schedule.md](schedule.md) | 予定の登録・変更・中止・雨天時への切り替え・全体の予定 | SCH-01、02、05、07 | 作成済み |
 | 6 | [calendar-contacts.md](calendar-contacts.md) | カレンダー・連絡先 | SCH-03、04 | 作成済み |
 | 7 | [notification.md](notification.md) | 通知の送信と設定 | NTC-04、05 | 作成済み |
-| 8 | announcement.md | 連絡・全体連絡・既読 | NTC-01〜03、07、08 | 未作成 |
+| 8 | [announcement.md](announcement.md) | 連絡・全体連絡・既読・再通知 | NTC-01〜03、07、08 | 作成済み |
 | 9 | attendance.md | 出欠・自動の催促 | ATT-01〜04 | 未作成 |
 | 10 | qa.md | 質問・問い合わせ・Q&A | QA-01〜03、05〜07 | 未作成 |
 | 11 | message.md | グループ・個別メッセージ・ユーザー検索・お気に入り | MSG-01〜05、07 | 未作成 |
