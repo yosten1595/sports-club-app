@@ -23,7 +23,7 @@
 | 10 | [qa.md](qa.md) | 質問・問い合わせ・Q&A | QA-01〜03、05〜07 | 作成済み |
 | 11 | [message.md](message.md) | グループ・個別メッセージ・ユーザー検索・お気に入り | MSG-01〜05、07 | 作成済み |
 | 12 | [report.md](report.md) | 通報と対応 | MSG-06、ADM-06 | 作成済み |
-| 13 | dashboard.md | 全体の状況 | ADM-01 | 未作成 |
+| 13 | [dashboard.md](dashboard.md) | 全体の状況 | ADM-01 | 作成済み |
 
 ## 各ファイルの章立て
 
