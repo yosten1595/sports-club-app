@@ -1,27 +1,27 @@
-## Related Issue
+## 関連 Issue
 Closes #
 
-## Changes
+## 変更内容
 - 
 
-## How to verify
-<!-- Follow "5. 結果を PR に書く" in the feature-done skill -->
-- Tests added:
-- Code broken on purpose to confirm the tests fail:
-- Quality check (lint, typecheck, test, build) results:
-- Screens and APIs checked by hand (phone width, desktop width):
+## 確認方法
+<!-- スキル feature-done の「5. 結果を PR に書く」に沿って書く -->
+- 追加したテスト：
+- コードを壊して確かめた箇所：
+- 品質チェック（lint・typecheck・test・build）の結果：
+- 動作確認した画面・API（スマートフォンの幅・パソコンの幅）：
 
-## Not verified
-<!-- What was not (or could not be) checked, and why. If no tests are added, write "テストなしの理由: ..." -->
+## 確認しなかったこと
+<!-- 確認しなかった・できなかったことと、その理由。テストを足さない場合は「テストなしの理由: 〜」 -->
 - 
 
-## Checklist
-- [ ] Branch name follows `<type>/<issue-number>-<description>`
-- [ ] No unrelated changes
-- [ ] If the spec changed, `docs/` is updated in this PR
-- [ ] If permissions (who can see what) changed, the permission-table tests are updated
-- [ ] All CI checks passed
+## チェックリスト
+- [ ] ブランチ名が `<type>/<issue番号>-<説明>` 形式
+- [ ] 無関係な変更を含んでいない
+- [ ] 仕様を変えた場合、`docs/` も同じ PR で直した
+- [ ] 権限（見られる範囲）を変えた場合、権限表のテストも直した
+- [ ] CI がすべて成功した
 
 ## 読み方の解説
-<!-- 日本語で書く。この PR で何をしているか、よく出る書き方・決まり（構文）を、具体例と一緒にやさしく説明する -->
+<!-- この PR で何をしているか、よく出る書き方・決まり（構文）を、具体例と一緒にやさしく説明する -->
 - 
