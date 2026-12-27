@@ -438,6 +438,7 @@ erDiagram
         varchar type PK
         boolean email_enabled
         boolean push_enabled
+        varchar message_mode "MESSAGEだけ ALL/UNTIL_OPEN/OFF NULL可"
     }
 ```
 
@@ -462,9 +463,12 @@ erDiagram
         varchar name "グループ名 DIRECTはNULL"
         varchar direct_key UK "DIRECTのみ 小さいID_大きいID"
         bigint created_by FK
+        uuid request_id "グループの二重作成を防ぐ NULL可"
         timestamptz created_at
+        timestamptz updated_at
         timestamptz last_message_at "トーク一覧の並び順"
-        timestamptz deleted_at
+        timestamptz deleted_at "グループの削除 NULL可"
+        bigint deleted_by FK "NULL可"
     }
 
     conversation_members {
@@ -472,15 +476,21 @@ erDiagram
         bigint user_id PK,FK
         bigint last_read_message_id "既読の位置 NULL可"
         timestamptz joined_at
+        bigint joined_after_message_id "入った時点の最後のメッセージ NULL可"
         timestamptz left_at "外れたらNULL以外"
+        varchar notify_mode "ALL/UNTIL_OPEN/OFF NULLは全体の値"
     }
 
     messages {
         bigint id PK
         bigint conversation_id FK
-        bigint sender_id FK
+        bigint sender_id FK "お知らせは操作した人"
+        varchar kind "USER/GROUP_CREATED/MEMBER_ADDED/MEMBER_REMOVED/GROUP_RENAMED"
         text body "写真があれば空でもよい"
+        uuid request_id "二重送信を防ぐ NULL可"
         timestamptz created_at
+        timestamptz updated_at "取り消し・非表示で進める"
+        timestamptz retracted_at "送った人が取り消した NULL可"
         timestamptz hidden_at "通報対応で非表示 NULL可"
         bigint hidden_by FK "NULL可"
     }
@@ -567,6 +577,9 @@ erDiagram
 - グループも個別メッセージも「メンバーがいて、メッセージが並ぶ場所」なので、`conversations` の `type`（GROUP / DIRECT）で分ける。トーク一覧・既読・通報を 1 つの作りで扱える。
 - 同じ 2 人の個別メッセージが 2 つできないように、`direct_key`（例：`12_34`、小さい ID を先にする）に一意制約を付ける。同時に「メッセージを送る」を押しても 1 つにまとまる。
 - 既読はメッセージごとではなく、`conversation_members.last_read_message_id`（どこまで読んだか）で持つ。メッセージの数だけ行が増えるのを避けるため。
+- グループに後から入った人は、入った後のメッセージだけを読める。比べるのは日時でなく、**入った時点の最後のメッセージの ID**（`joined_after_message_id`）にする。同じ時刻のメッセージの扱いが分かれないように。
+- メッセージは直せない。送った人の取り消しは `retracted_at`、通報の対応の非表示は `hidden_at` で表し、行は消さない。「〇〇さんが入りました」などのお知らせも `messages` の行（`kind`）にして、トークの中に順に並べる。
+- メッセージの通知の知らせ方（全部・開くまで 1 件・オフ）は、全体の値を `notification_settings.message_mode`、トークごとの値を `conversation_members.notify_mode` に持つ。「開くまで 1 件」は、通知の操作の印に既読の位置を入れて 1 件にまとめる（[メッセージの機能定義書 5.7](features/message.md#57-通知知らせ方)）。
 
 ### 2.6 通知は、いったん表に書いてから後ろで送る（notifications）
 - 連絡を送る処理の中でメールを送ると、メールのサーバーが遅いと画面も待たされ、失敗すると連絡そのものが失敗する。
@@ -649,9 +662,9 @@ erDiagram
 | announcement_recipients | インデックス `(user_id, read_at)` | 自分宛て・未読の連絡の一覧 |
 | notifications | 一意制約 `(user_id, source_key)`。インデックス `(user_id, id)`、部分インデックス `(user_id) WHERE read_at IS NULL`、`(created_at)` | 1 人 1 通・ベルの一覧・未読の数・90 日を過ぎた行を消す（[通知の機能定義書 8 章](features/notification.md#8-データ)） |
 | notification_deliveries | インデックス `(status, next_attempt_at)`。部分インデックス `(id) WHERE status = 'FAILED' AND resolved_at IS NULL`。外部キー `notification_id` は ON DELETE CASCADE、`push_subscription_id` は ON DELETE SET NULL | 送るものを取り出す・送れなかった通知の一覧 |
-| conversations | `direct_key` に一意制約（NULL は重複可） | 同じ 2 人の個別メッセージを 1 つにする |
-| conversation_members | インデックス `(user_id, left_at)` | 自分のトーク一覧 |
-| messages | インデックス `(conversation_id, id)` | メッセージを順に読む・前後 5 件を取る |
+| conversations | `direct_key` に一意制約（NULL は重複可）。一意制約 `(created_by, request_id)`。チェック制約：`GROUP` なら `name` があり `direct_key` が NULL、`DIRECT` なら逆で `deleted_at` は NULL | 同じ 2 人の個別メッセージを 1 つにする・グループの二重作成を防ぐ（[メッセージの機能定義書 8 章](features/message.md#8-データ)） |
+| conversation_members | インデックス `(user_id, left_at)`。チェック制約 `notify_mode IN ('ALL', 'UNTIL_OPEN', 'OFF')` | 自分のトーク一覧・知らせ方の値を限る |
+| messages | インデックス `(conversation_id, id)`・`(conversation_id, updated_at)`。一意制約 `(sender_id, request_id)`。チェック制約：`kind` は 5 つの値、`USER` でないものは `retracted_at` が NULL | メッセージを順に読む・前後 5 件を取る・未読の数・取り消しと非表示を確かめる・二重の送信を防ぐ |
 | favorites | チェック制約 `user_id <> favorite_user_id` | 自分をお気に入りにしない |
 | reports | インデックス `(status, created_at)` | 未対応の通報の一覧 |
 | message_images・announcement_images・place_images | 一意制約 `(付けた先の ID, sort_order)`。チェック制約 `sort_order >= 0`、`width > 0`、`height > 0`。外部キーは ON DELETE CASCADE | 同じ順番を二重に使わない。付けた先と一緒に消える。4 枚までは、消した写真を数えないので、アプリで付けた先の行をロックしてから数える（[写真の機能定義書 5.4](features/photo.md#54-写真を足す消す)） |

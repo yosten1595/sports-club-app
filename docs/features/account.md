@@ -517,7 +517,7 @@ sequenceDiagram
 | 保護者がやめたあとの子（特にログイン ID だけの子の、パスワードの設定し直し） | [organization.md 5.4](organization.md#54-クラブをやめる戻す)・[5.5](organization.md#55-親子の結び付けと子どものアカウントを直す)（決定済み。事務局が設定し直す） |
 | 保護者のいない生徒の名前を直す方法 | [organization.md 5.5](organization.md#55-親子の結び付けと子どものアカウントを直す)（決定済み。事務局が直す） |
 | 連絡先の画面で、事務局の携帯番号を会員全員に、指導者の携帯番号を自部門の人に出すこと | [calendar-contacts.md 5.9](calendar-contacts.md#59-連絡先)（決定済み） |
-| 名簿・ユーザー検索・連絡先で、ほかの人の名前などを見せるための `users` の RLS。メールアドレス・電話番号まで読めないようにする | [organization.md 9 章](organization.md#9-dbrlsで守る範囲)（名前だけのビューを決定済み）。電話番号は [calendar-contacts.md 9 章](calendar-contacts.md#9-dbrlsで守る範囲)（決定済み）、検索は message.md |
+| 名簿・ユーザー検索・連絡先で、ほかの人の名前などを見せるための `users` の RLS。メールアドレス・電話番号まで読めないようにする | [organization.md 9 章](organization.md#9-dbrlsで守る範囲)（名前だけのビューを決定済み）。電話番号は [calendar-contacts.md 9 章](calendar-contacts.md#9-dbrlsで守る範囲)（決定済み）、検索は [message.md 5.12](message.md#512-ユーザー検索)（決定済み） |
 
 **将来の拡張**（MVP では作らない）
 

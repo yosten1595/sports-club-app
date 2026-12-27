@@ -177,7 +177,7 @@
 | 施設の状況が入った・変わった | `place-status:<状況の ID>:<変えた時刻>` | 予定のある部門が 2 つあっても、指導者・事務局に 1 通 |
 
 - 連絡の「読んでいない人に再通知」（[連絡の機能定義書 5.6](announcement.md#56-再通知)）は別の操作なので、別の印（`announcement-renotify:<連絡の ID>:<回数>`）にする。
-- 出欠の催促の印は `attendance-reminder:<予定の ID>:<回答期限>:<回答の受付の時刻>`（[出欠の機能定義書 5.6](attendance.md#56-自動の催促)）。質問の印は `question-post:<書き込みの ID>`、回答を直したときは `question-post-edit:<書き込みの ID>:<直した時刻>`（[質問・Q&A の機能定義書 5.7](qa.md#57-通知)）。メッセージ・通報の印は、それぞれの機能定義書で決める。メッセージを、トークを開くまで 1 件にまとめるかは message.md で決める。
+- 出欠の催促の印は `attendance-reminder:<予定の ID>:<回答期限>:<回答の受付の時刻>`（[出欠の機能定義書 5.6](attendance.md#56-自動の催促)）。質問の印は `question-post:<書き込みの ID>`、回答を直したときは `question-post-edit:<書き込みの ID>:<直した時刻>`（[質問・Q&A の機能定義書 5.7](qa.md#57-通知)）。メッセージの印は `message:<メッセージの ID>`（知らせ方が「全部」の人）と `message-unread:<トークの ID>:<その人の既読の位置>`（「開くまで 1 件」の人。開いて既読の位置が進むまで 1 件にまとまる）、グループに追加されたときは `group-join:<お知らせの ID>`（[メッセージの機能定義書 5.7](message.md#57-通知知らせ方)）。通報の印は report.md で決める。
 - 印は、同じ操作を送り直したとき（[API の共通の決まり 7.2](../06_api_conventions.md#72-二重に送ったとき)）にも同じになるように作る。時刻を使うのは、同じものを何度も変えうる操作（施設・状況）だけで、変えた行の `updated_at` を使う。
 
 ### 5.4 通知の設定
@@ -192,6 +192,7 @@
 | 緊急連絡 | 止められない。設定の画面に「緊急連絡は、設定に関係なくお知らせします」と書く |
 | 予定の注意 | 予定のメール・Web Push を両方オフにしようとすると、「止めると、当日の中止・場所の変更にも気づきにくくなります（ベルの一覧には残ります）」と出す（止めることはできる） |
 | 保存 | オン・オフを押すたびに、その種類だけを保存する。自分だけが変えるので `updatedAt` は使わない（[API の共通の決まり 7.1](../06_api_conventions.md#71-同時に変更したとき)） |
+| メッセージの知らせ方 | メッセージ（`MESSAGE`）だけ、メール・Web Push のオン・オフに加えて、「全部」「開くまで 1 件」「オフ」を選ぶ（最初は「全部」。`message_mode`）。トークごとにも変えられ、トークごとの値が先に使われる。「オフ」のトークは、ベルの一覧にも出さない（[メッセージの機能定義書 5.7](message.md#57-通知知らせ方)） |
 
 - 出さない種類（保護者の施設など）の通知は、もともと作られない。
 - メールアドレスのない人には、メールのオン・オフを出さない（「メールアドレスが登録されていません」）。
@@ -299,7 +300,7 @@
 | POST | `/api/admin/notification-failures/:id/resolve` | 事務局 | 対応済みにする | − | NTC-04 |
 
 - 既読にする API は、もう既読でも 200（何もしない）。2 回押しても困らないため。
-- `PUT /api/me/notification-settings/:type` は、設定できない種類（5.4）なら 400。子どもは 403。最初の値と同じにしたときは、行を消す。
+- `PUT /api/me/notification-settings/:type` は、設定できない種類（5.4）なら 400。子どもは 403。最初の値と同じにしたときは、行を消す。`MESSAGE` だけは `messageMode`（`ALL`・`UNTIL_OPEN`・`OFF`）も受け取る（ほかの種類に送ると 400。[メッセージの機能定義書 7 章](message.md#7-api)）。
 - `POST /api/me/push-subscriptions` は、ブラウザが作った `endpoint`・`keys.p256dh`・`keys.auth` を受け取る。`endpoint` は `https://` だけ。
 - `DELETE /api/me/push-subscriptions` は、自分の登録でない `endpoint` でも 204 を返し、何もしない（ほかの人の登録があるかを教えないため）。
 - `retry`・`resolve` は、`FAILED` でないもの・対応済みのものには 409 `NOT_FAILED`。
@@ -321,7 +322,7 @@
 |---------|-------|
 | `notifications` | 通知。`user_id`・`type`・`source_key`・`title`・`body`・`link`・`is_urgent`・`created_at`・`read_at` |
 | `notification_deliveries` | 送る先。`notification_id`・`channel`（`EMAIL`・`PUSH`）・`push_subscription_id`（Web Push のとき）・`status`（`PENDING`・`SENT`・`FAILED`・`SKIPPED`）・`attempts`・`next_attempt_at`・`sent_at`・`failure_reason`・`resolved_at`・`created_at` |
-| `notification_settings` | 最初の値から変えた設定。`(user_id, type)` が主キー・`email_enabled`・`push_enabled` |
+| `notification_settings` | 最初の値から変えた設定。`(user_id, type)` が主キー・`email_enabled`・`push_enabled`・`message_mode`（`MESSAGE` の行だけ。`ALL`・`UNTIL_OPEN`・`OFF`。message.md で足した） |
 | `push_subscriptions` | 端末の登録。`user_id`・`endpoint`（一意）・`p256dh`・`auth`・`created_at` |
 
 | 制約・インデックス | 内容 |
@@ -330,7 +331,7 @@
 | `notifications` | チェック制約：`type` は 5.1 の 7 つ、`link` は `/` で始まる |
 | `notification_deliveries` | インデックス `(status, next_attempt_at)`（送るものを取り出す）、部分インデックス `(id) WHERE status = 'FAILED' AND resolved_at IS NULL`（送れなかった通知の一覧）。外部キー `notification_id` は ON DELETE CASCADE、`push_subscription_id` は ON DELETE SET NULL |
 | `notification_deliveries` | チェック制約：`channel = 'PUSH'` なら作るときに `push_subscription_id` がある（消えたら NULL になるので、送るときに `SKIPPED`）、`failure_reason` は `FAILED` のときだけ |
-| `notification_settings` | チェック制約：`type` は 5.1 の 7 つ |
+| `notification_settings` | チェック制約：`type` は 5.1 の 7 つ、`message_mode` は `type = 'MESSAGE'` のときだけ入れられる |
 
 - pg-boss のジョブには、送る先の ID だけを入れる（題名・本文・メールアドレスはジョブに入れない）。
 - 前の `notifications.payload` にあった予定の ID などは、`link` と `source_key` で足りるので持たない。登録の通知の「作った予定の ID を全部入れる」（[予定の機能定義書 8 章](schedule.md#8-データ)）は、`source_key` の `requestId` で予定を探せるので、`payload` を使わない形に直した。
@@ -488,7 +489,7 @@ sequenceDiagram
 | 連絡の宛先の数え方・既読・「読んでいない人に再通知」 | [announcement.md](announcement.md)（決定済み） |
 | 出欠の催促の宛先（子の催促を保護者にも送るか）・操作の印・ワーカー用のユーザーが読むもの | [attendance.md 5.6・9 章](attendance.md#56-自動の催促)（決定済み） |
 | 質問への回答の通知の宛先・操作の印 | [qa.md 5.7](qa.md#57-通知)（決定済み。新しい質問・続きの `QUESTION` も足した） |
-| メッセージの通知を、トークを開くまで 1 件にまとめるか・グループの通知を止める（トークごとの設定） | message.md |
+| メッセージの通知を、トークを開くまで 1 件にまとめるか・グループの通知を止める（トークごとの設定） | [message.md 5.7](message.md#57-通知知らせ方)（決定済み。「全部」「開くまで 1 件」「オフ」を全体とトークごとに選ぶ） |
 | 通報の通知の宛先（事務局全員か） | report.md |
 | SCR-50 の「送れなかった通知」の件数の出し方 | dashboard.md |
 
