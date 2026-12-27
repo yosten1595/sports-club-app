@@ -313,7 +313,7 @@ sequenceDiagram
     A->>S: GET /api/admin/dashboard
     S->>S: ログイン・事務局か（違えば 403）
     S->>S: 今日・今週の日付を日本時間で決める
-    S->>D: BEGIN READ ONLY（RLS は鈴木さんの範囲）
+    S->>D: BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY（RLS は鈴木さんの範囲）
     S->>D: 自分あての読んでいない緊急連絡
     S->>D: 未対応・対応中の通報の数（自分のメッセージへの通報は RLS で外れる）
     S->>D: 送れなかった通知の数・未回答の質問と問い合わせ
@@ -325,7 +325,7 @@ sequenceDiagram
     S-->>A: 全部の欄と serverTime
 ```
 
-- 全部の読み取りを 1 つの読み取り専用のトランザクションで行う（欄ごとに時点がずれないように）。
+- 全部の読み取りを、1 つの読み取り専用のトランザクションで、分離レベルを `REPEATABLE READ` にして行う（欄ごとに時点がずれないように）。PostgreSQL の既定の `READ COMMITTED` では、同じトランザクションの中でも文ごとに時点が変わるため。
 
 ---
 
