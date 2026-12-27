@@ -521,16 +521,19 @@ erDiagram
         varchar reason "HARASSMENT/PRIVACY/OTHER"
         varchar comment "ひとこと NULL可"
         varchar status "OPEN/IN_PROGRESS/RESOLVED"
+        bigint context_from_message_id "前後の範囲の前の端 NULL可"
         timestamptz created_at
-        timestamptz updated_at
+        timestamptz updated_at "状態を変えたときだけ"
     }
 
     report_actions {
         bigint id PK
         bigint report_id FK
         bigint actor_id FK "対応した事務局"
-        varchar action "STATUS_CHANGE/HIDE_MESSAGE/REMOVE_MEMBER/NOTE"
-        varchar note "NULL可"
+        varchar action "STATUS_CHANGE/HIDE_MESSAGE/UNHIDE_MESSAGE/REMOVE_MEMBER/NOTE"
+        varchar to_status "STATUS_CHANGEだけ NULL可"
+        bigint message_id FK "HIDE・UNHIDEだけ NULL可"
+        varchar note "NOTEだけ NULL可"
         timestamptz created_at
     }
 ```
@@ -589,12 +592,14 @@ erDiagram
 - この形は「トランザクショナル・アウトボックス」と呼ばれる。連絡が保存されたのに通知が作られない、ということが起きない。
 
 ### 2.7 記録は消さない・書き換えない
-- `role_change_logs` と `report_actions` は、追加だけを行い、更新・削除はしない。`role_change_logs` は、アプリの DB ユーザーに UPDATE・DELETE の権限を与えない（[組織の機能定義書 5.6](features/organization.md#56-権限変更の記録)）。`report_actions` も同じにするかは report.md で決める。
+- `role_change_logs` と `report_actions` は、追加だけを行い、更新・削除はしない。`role_change_logs` は、アプリの DB ユーザーに UPDATE・DELETE の権限を与えない（[組織の機能定義書 5.6](features/organization.md#56-権限変更の記録)）。`report_actions` も同じく、UPDATE・DELETE の権限を与えない（[通報の機能定義書 5.6](features/report.md#56-対応の記録)）。
 - ユーザーは論理削除（`deleted_at`）、予定は中止（`canceled_at`）、部門は閉鎖（`closed_at`、2.9）にし、過去の記録から参照できるようにする。
 
 ### 2.8 通報の「前後 5 件」は、その場で取り出す
 - 通報の時点でメッセージを写し取らず、`messages` から通報されたメッセージの前後 5 件を取り出して事務局に返す。メッセージは削除せず `hidden_at` で非表示にするだけなので、あとからでも同じ内容を確かめられる。
-- 事務局に返すのはこの 11 件だけにし、それ以外のメッセージを返す API は作らない。
+- 後ろの 5 件には、通報の後に届いたメッセージも入れる（5 件になるまで）。前の端は、通報した人がそのとき見られた範囲まで（`reports.context_from_message_id`。グループに後から入った人の通報で、入る前のやり取りを見せない）。お知らせは 5 件に数えない。
+- 事務局に返すのはこの範囲だけにし、それ以外のメッセージを返す API は作らない。事務局に `messages` を読ませる RLS のポリシーは作らず、範囲を読む専用の DB の関数だけで返す（[通報の機能定義書 9 章](features/report.md#9-dbrlsで守る範囲)）。
+- 範囲の中の取り消したメッセージは、**その通報の後に取り消したものだけ**中身を返す（通報より前に取り消したものは印だけ）。
 
 ### 2.9 部門は「閉鎖」で止め、削除は作り間違いのときだけにする
 - 部門には `closed_at` を持たせる。NULL なら活動中、値があれば閉鎖。再開したら NULL に戻す。
@@ -624,10 +629,10 @@ erDiagram
 - 別の案として、1 つの `images` テーブルに「付けた先の種類」と「付けた先の ID」を持たせる方法もある。しかしその方法だと**外部キーを張れず**、付けた先が消えたのに写真だけが残る、ということを DB が防げない。また、「この写真をだれが見られるか」を決めるのに、種類ごとに分岐する処理が必要になる。テーブルを分ければ、写真を見られる人は「付けた先を見られる人」と同じ判断（2.2）で済むため、こちらを選んだ。
 - **写真を返すときは、付けた先を見る権限をサーバーで確かめる**。SNSーapp は画像を CloudFront からだれでも開ける URL で配ったが、このアプリでは子どもの写真やトークの中身を扱うため、そうしない。確かめたあとに、**短い時間（数分）だけ使える URL** を発行して返す。保存先（バケット）は公開しない。
 - 保存先のキーには、ユーザーや部門の名前を入れず、推測できない値（UUID）を使う。例：`messages/{UUID}.jpg`、小さい版は `messages/{UUID}.thumb.jpg`。
-- 通報（2.8）で事務局に返す 11 件のメッセージには、その写真も含める。メッセージを非表示（`hidden_at`）にすると、参加者には写真の URL も返さない。
+- 通報（2.8）で事務局に返す 11 件のメッセージには、その写真も含める。メッセージを非表示（`hidden_at`）にすると、参加者には写真の URL も返さない。事務局は非表示を戻せる。トークの写真だけを消す操作はない（送った人も事務局も。`message_images.deleted_at` は今は使わない）。
 - 質問の写真は、やり取りの書き込み（`question_posts`）ごとに付ける（`question_images.post_id`）。質問の本文も回答も書き込みなので、前の「質問か回答か」の列（`part`）は使わない。Q&A（`faqs`）には写真を写さないので、`faqs` には写真のテーブルを作らない。
 - 写真は、付けた先と同じく消さずに残す。付けた先の行は論理削除や非表示で残るため、ON DELETE CASCADE は、作り間違いの施設の削除（2.10）のときだけ働く。
-- 送った人は、あとから写真を足す・消すことができる。消すときは行を消さず `deleted_at` を入れる（保存先のファイルも残す）。嫌がらせの写真を、通報のあとに送った人が消しても、事務局が確かめられるようにするため。消した写真は、通報の対応のときを除いて、だれにも返さない。
+- 送った人は、あとから写真を足す・消すことができる（トークを除く）。消すときは行を消さず `deleted_at` を入れる（保存先のファイルも残す）。消した写真は、だれにも返さない。トークは、取り消しも行を残し、通報の後に取り消したものは事務局が確かめられる（2.8）。
 - 消した写真を残すので、`sort_order` は 4 以上になることがある（足すたびに、消した写真を含めた最大の値に 1 を足す）。並び順に使うのは大小だけ。
 - `width`・`height` は、向きを直したあとの元の写真の縦横。画面が、写真を読み込む前に場所を空けておくために返す。
 - 写真の処理・保存・見られる範囲の詳しい決まりは、[写真の機能定義書](features/photo.md) に書いた。
@@ -664,9 +669,10 @@ erDiagram
 | notification_deliveries | インデックス `(status, next_attempt_at)`。部分インデックス `(id) WHERE status = 'FAILED' AND resolved_at IS NULL`。外部キー `notification_id` は ON DELETE CASCADE、`push_subscription_id` は ON DELETE SET NULL | 送るものを取り出す・送れなかった通知の一覧 |
 | conversations | `direct_key` に一意制約（NULL は重複可）。一意制約 `(created_by, request_id)`。チェック制約：`GROUP` なら `name` があり `direct_key` が NULL、`DIRECT` なら逆で `deleted_at` は NULL | 同じ 2 人の個別メッセージを 1 つにする・グループの二重作成を防ぐ（[メッセージの機能定義書 8 章](features/message.md#8-データ)） |
 | conversation_members | インデックス `(user_id, left_at)`。チェック制約 `notify_mode IN ('ALL', 'UNTIL_OPEN', 'OFF')` | 自分のトーク一覧・知らせ方の値を限る |
-| messages | インデックス `(conversation_id, id)`・`(conversation_id, updated_at)`。一意制約 `(sender_id, request_id)`。チェック制約：`kind` は 5 つの値、`USER` でないものは `retracted_at` が NULL | メッセージを順に読む・前後 5 件を取る・未読の数・取り消しと非表示を確かめる・二重の送信を防ぐ |
+| messages | インデックス `(conversation_id, id)`・`(conversation_id, updated_at)`。一意制約 `(sender_id, request_id)`。チェック制約：`kind` は 5 つの値、`USER` でないものは `retracted_at`・`hidden_at` が NULL、`hidden_at` と `hidden_by` は両方 NULL か両方あり | メッセージを順に読む・前後 5 件を取る・未読の数・取り消しと非表示を確かめる・二重の送信を防ぐ |
 | favorites | チェック制約 `user_id <> favorite_user_id` | 自分をお気に入りにしない |
-| reports | インデックス `(status, created_at)` | 未対応の通報の一覧 |
+| reports | 一意制約 `(message_id, reporter_id)`。インデックス `(status, created_at)` | 同じ人が同じメッセージを 2 回通報しない・未対応の通報の一覧（[通報の機能定義書 8 章](features/report.md#8-データ)） |
+| report_actions | インデックス `(report_id, created_at)`。チェック制約：`action` ごとに `to_status`・`message_id`・`note` のどれを入れるか | 対応の記録を古い順に出す・記録の形を守る |
 | message_images・announcement_images・place_images | 一意制約 `(付けた先の ID, sort_order)`。チェック制約 `sort_order >= 0`、`width > 0`、`height > 0`。外部キーは ON DELETE CASCADE | 同じ順番を二重に使わない。付けた先と一緒に消える。4 枚までは、消した写真を数えないので、アプリで付けた先の行をロックしてから数える（[写真の機能定義書 5.4](features/photo.md#54-写真を足す消す)） |
 | place_status_images・place_note_images | 上の写真のテーブルと同じ（一意制約 `(付けた先の ID, sort_order)`、チェック制約、ON DELETE CASCADE） | 写真の共通の形（[写真の機能定義書 8 章](features/photo.md#8-データ)） |
 | place_statuses | チェック制約 `stage IN ('UNAVAILABLE', 'CAUTION')`、`starts_on <= ends_on`（両方あるとき）、`resolved_at` と `resolved_by` は両方 NULL か両方あり。一意制約 `(created_by, request_id)`。インデックス `(place_id, resolved_at)`。外部キーは ON DELETE CASCADE | 状況の形を守る・二重の送信を防ぐ・施設ごとの未解決の状況を取り出す |
