@@ -1,0 +1,691 @@
+/*
+ * ダミーデータ（DB の代わり）
+ * テーブルの形は docs/04_er_diagram.md に合わせている（列は、画面に要るものだけ）。
+ *   club_settings / departments / users / memberships / guardian_students
+ *   places / place_statuses / events / attendances
+ *   announcements / announcement_recipients
+ * 日時は「作った日」からの相対で作る。日がたったら store.js が日付をずらす。
+ * 乱数は決まった種から作るので、何度作っても同じデータになる。
+ */
+;(function (root) {
+  'use strict'
+
+  const { addDays, at, startOfDay, seededRandom, MIN, HOUR, DAY } = root.U
+
+  const PASSWORD = 'password123'
+
+  // [姓, せい]
+  const FAMILY = [
+    ['鈴木', 'すずき'],
+    ['田中', 'たなか'],
+    ['伊藤', 'いとう'],
+    ['渡辺', 'わたなべ'],
+    ['山本', 'やまもと'],
+    ['小林', 'こばやし'],
+    ['加藤', 'かとう'],
+    ['吉田', 'よしだ'],
+    ['佐々木', 'ささき'],
+    ['山口', 'やまぐち'],
+    ['松本', 'まつもと'],
+    ['井上', 'いのうえ'],
+    ['木村', 'きむら'],
+    ['林', 'はやし'],
+    ['清水', 'しみず'],
+    ['山崎', 'やまざき'],
+    ['森', 'もり'],
+    ['池田', 'いけだ'],
+    ['橋本', 'はしもと'],
+    ['阿部', 'あべ'],
+    ['石川', 'いしかわ'],
+    ['前田', 'まえだ'],
+    ['藤田', 'ふじた'],
+    ['小川', 'おがわ'],
+    ['岡田', 'おかだ'],
+    ['後藤', 'ごとう'],
+    ['長谷川', 'はせがわ'],
+    ['村上', 'むらかみ'],
+    ['近藤', 'こんどう'],
+    ['坂本', 'さかもと'],
+    ['遠藤', 'えんどう'],
+    ['青木', 'あおき'],
+    ['西村', 'にしむら'],
+    ['福田', 'ふくだ'],
+    ['太田', 'おおた'],
+    ['三浦', 'みうら'],
+    ['藤井', 'ふじい'],
+    ['岡本', 'おかもと'],
+    ['松田', 'まつだ'],
+    ['中川', 'なかがわ'],
+    ['原田', 'はらだ'],
+    ['小野', 'おの'],
+    ['竹内', 'たけうち'],
+    ['金子', 'かねこ'],
+    ['石井', 'いしい'],
+    ['上田', 'うえだ'],
+    ['森田', 'もりた'],
+    ['柴田', 'しばた'],
+  ]
+  const ADULT_GIVEN = [
+    ['直樹', 'なおき'],
+    ['智子', 'ともこ'],
+    ['浩二', 'こうじ'],
+    ['裕子', 'ゆうこ'],
+    ['大輔', 'だいすけ'],
+    ['真由美', 'まゆみ'],
+    ['拓也', 'たくや'],
+    ['香織', 'かおり'],
+    ['明美', 'あけみ'],
+    ['剛', 'つよし'],
+    ['綾', 'あや'],
+    ['修', 'おさむ'],
+    ['陽子', 'ようこ'],
+    ['達也', 'たつや'],
+    ['美咲', 'みさき'],
+    ['和也', 'かずや'],
+    ['千尋', 'ちひろ'],
+    ['亮', 'りょう'],
+    ['麻衣', 'まい'],
+    ['正人', 'まさと'],
+  ]
+  const CHILD_GIVEN = [
+    ['陽菜', 'ひな'],
+    ['蓮', 'れん'],
+    ['結衣', 'ゆい'],
+    ['悠真', 'ゆうま'],
+    ['葵', 'あおい'],
+    ['湊', 'みなと'],
+    ['颯太', 'そうた'],
+    ['芽依', 'めい'],
+    ['陽翔', 'はると'],
+    ['美桜', 'みお'],
+    ['樹', 'いつき'],
+    ['心春', 'こはる'],
+    ['大翔', 'ひろと'],
+    ['莉子', 'りこ'],
+    ['結菜', 'ゆいな'],
+    ['律', 'りつ'],
+    ['杏', 'あん'],
+    ['奏太', 'かなた'],
+    ['紬', 'つむぎ'],
+    ['健太', 'けんた'],
+    ['楓', 'かえで'],
+    ['陸', 'りく'],
+    ['花', 'はな'],
+    ['海斗', 'かいと'],
+    ['七海', 'ななみ'],
+  ]
+
+  function build(now) {
+    const rand = seededRandom(20261227)
+    const pick = (list) => list[Math.floor(rand() * list.length)]
+    const today = startOfDay(now)
+    const ago = (ms) => new Date(now.getTime() - ms).toISOString()
+
+    const db = {
+      club_settings: {
+        id: 1,
+        name: 'みどり台スポーツクラブ',
+        representative_phone: '0120-000-111',
+      },
+      departments: [
+        {
+          id: 1,
+          name: 'サッカー部門',
+          short: 'サッカー',
+          representative_phone: '090-1000-0001',
+          sort_order: 1,
+          closed_at: null,
+        },
+        {
+          id: 2,
+          name: 'バスケットボール部門',
+          short: 'バスケ',
+          representative_phone: null,
+          sort_order: 2,
+          closed_at: null,
+        },
+        {
+          id: 3,
+          name: '陸上部門',
+          short: '陸上',
+          representative_phone: '090-1000-0003',
+          sort_order: 3,
+          closed_at: null,
+        },
+      ],
+      users: [],
+      memberships: [],
+      guardian_students: [],
+      places: [],
+      place_statuses: [],
+      events: [],
+      attendances: [],
+      announcements: [],
+      announcement_recipients: [],
+    }
+
+    // ---- ユーザー・所属 ----
+    let membershipId = 1
+    function addUser(o) {
+      const id = db.users.length + 1
+      const u = {
+        id,
+        email: o.email || null,
+        login_id: o.login_id || null,
+        family_name: o.family[0],
+        given_name: o.given[0],
+        family_name_kana: o.family[1],
+        given_name_kana: o.given[1],
+        name: `${o.family[0]} ${o.given[0]}`,
+        name_kana: `${o.family[1]} ${o.given[1]}`,
+        phone: o.phone || null,
+        phone_public: !!o.phone_public,
+        password: PASSWORD, // モックなので平文（本番はハッシュ）
+        created_at: ago((200 + id) * DAY),
+        deleted_at: null,
+      }
+      if (!u.email && !u.login_id) u.email = `user${String(id).padStart(3, '0')}@example.com`
+      db.users.push(u)
+      // 利用者は全員クラブ会員の行を持つ（ER 図 2.1）
+      addRole(u.id, null, 'CLUB_MEMBER')
+      return u
+    }
+    function addRole(userId, departmentId, role) {
+      const dup = db.memberships.some(
+        (m) => m.user_id === userId && m.department_id === departmentId && m.role === role,
+      )
+      if (dup) return
+      db.memberships.push({
+        id: membershipId++,
+        user_id: userId,
+        department_id: departmentId,
+        role,
+        created_at: ago(180 * DAY),
+      })
+    }
+    function linkChild(guardian, child, departmentId) {
+      db.guardian_students.push({ guardian_id: guardian.id, student_id: child.id })
+      if (departmentId) addRole(guardian.id, departmentId, 'GUARDIAN')
+    }
+
+    // 事務局
+    const office1 = addUser({
+      family: ['中村', 'なかむら'],
+      given: ['恵子', 'けいこ'],
+      email: 'jimu@example.com',
+      phone: '090-1111-0001',
+      phone_public: true,
+    })
+    addRole(office1.id, null, 'OFFICE')
+    const office2 = addUser({
+      family: ['小島', 'こじま'],
+      given: ['隆', 'たかし'],
+      email: 'office2@example.com',
+    })
+    addRole(office2.id, null, 'OFFICE')
+
+    // 指導者（デモ用の coach@ はサッカーの指導者で、陸上の保護者でもある）
+    const coach = addUser({
+      family: ['山田', 'やまだ'],
+      given: ['健一', 'けんいち'],
+      email: 'coach@example.com',
+      phone: '090-2222-0001',
+      phone_public: true,
+    })
+    addRole(coach.id, 1, 'COACH')
+    const coaches = { 1: [coach], 2: [], 3: [] }
+    const coachPlan = { 1: 3, 2: 3, 3: 3 }
+    let familyIndex = 0
+    const nextFamily = () => FAMILY[familyIndex++ % FAMILY.length]
+    for (const deptId of [1, 2, 3]) {
+      for (let i = 0; i < coachPlan[deptId]; i++) {
+        const c = addUser({
+          family: nextFamily(),
+          given: pick(ADULT_GIVEN),
+          phone: `090-2222-${String(deptId * 10 + i + 1).padStart(4, '0')}`,
+          phone_public: rand() < 0.6,
+        })
+        addRole(c.id, deptId, 'COACH')
+        coaches[deptId].push(c)
+      }
+    }
+
+    // デモ用の保護者（子が 2 人：サッカーとバスケ）
+    const parent = addUser({
+      family: ['佐藤', 'さとう'],
+      given: ['美穂', 'みほ'],
+      email: 'parent@example.com',
+    })
+    const sakura = addUser({
+      family: ['佐藤', 'さとう'],
+      given: ['さくら', 'さくら'],
+      login_id: 'sakura01',
+    })
+    addRole(sakura.id, 1, 'STUDENT')
+    linkChild(parent, sakura, 1)
+    const yamato = addUser({
+      family: ['佐藤', 'さとう'],
+      given: ['大和', 'やまと'],
+      login_id: 'yamato01',
+    })
+    addRole(yamato.id, 2, 'STUDENT')
+    linkChild(parent, yamato, 2)
+
+    // 指導者の子（陸上）
+    const shota = addUser({
+      family: ['山田', 'やまだ'],
+      given: ['翔太', 'しょうた'],
+      login_id: 'shota01',
+    })
+    addRole(shota.id, 3, 'STUDENT')
+    linkChild(coach, shota, 3)
+
+    // 部門のほかの生徒と保護者
+    const studentPlan = { 1: 15, 2: 13, 3: 12 }
+    const singleChildGuardians = []
+    let kidNo = 1
+    for (const deptId of [1, 2, 3]) {
+      for (let i = 0; i < studentPlan[deptId]; i++) {
+        // 4 人に 1 人くらいは、ほかの部門にいるきょうだいと同じ保護者
+        let guardian = null
+        if (singleChildGuardians.length && rand() < 0.25) {
+          guardian = singleChildGuardians.splice(
+            Math.floor(rand() * singleChildGuardians.length),
+            1,
+          )[0]
+        }
+        const family = guardian ? [guardian.family_name, guardian.family_name_kana] : nextFamily()
+        const older = rand() < 0.2 // 中学生くらいの子はメールアドレスを持つ
+        const child = addUser({
+          family,
+          given: pick(CHILD_GIVEN),
+          login_id: older ? null : `kid${String(kidNo).padStart(3, '0')}`,
+        })
+        kidNo++
+        addRole(child.id, deptId, 'STUDENT')
+        if (!guardian) {
+          guardian = addUser({ family, given: pick(ADULT_GIVEN) })
+          singleChildGuardians.push(guardian)
+        }
+        linkChild(guardian, child, deptId)
+      }
+    }
+
+    // 部門なしのクラブ会員（デモ用の member@ と、その子）
+    const member = addUser({
+      family: ['高橋', 'たかはし'],
+      given: ['由美', 'ゆみ'],
+      email: 'member@example.com',
+    })
+    const rin = addUser({ family: ['高橋', 'たかはし'], given: ['凛', 'りん'], login_id: 'rin01' })
+    linkChild(member, rin, null)
+    for (let i = 0; i < 9; i++) {
+      const adult = addUser({ family: nextFamily(), given: pick(ADULT_GIVEN) })
+      if (i < 2) {
+        const kid = addUser({
+          family: [adult.family_name, adult.family_name_kana],
+          given: pick(CHILD_GIVEN),
+          login_id: `kid${String(kidNo++).padStart(3, '0')}`,
+        })
+        linkChild(adult, kid, null)
+      }
+    }
+
+    // ---- 施設 ----
+    const places = [
+      ['みどり小学校 グラウンド', '小学校G', '市内みどり台 1-2-3'],
+      ['中央市民体育館', '市民体', '市内中央 4-5-6'],
+      ['さくら台陸上競技場', '競技場', '市内さくら台 7-8'],
+      ['ひがし公園 多目的広場', 'ひがし公園', '市内東町 2-10'],
+      ['第二体育館', '二体', '市内みどり台 3-1'],
+      ['クラブハウス 会議室', 'クラブハウス', '市内みどり台 1-1-1'],
+    ]
+    places.forEach(([name, alias, address], i) =>
+      db.places.push({ id: i + 1, name, alias, address, note: null, retired_at: null }),
+    )
+    db.place_statuses.push({
+      id: 1,
+      place_id: 5,
+      stage: 'UNAVAILABLE',
+      body: '照明の故障で、夜は使えません',
+      starts_on: dateOnly(addDays(today, -2)),
+      ends_on: dateOnly(addDays(today, 10)),
+      created_by: coaches[2][0].id,
+      created_at: ago(2 * DAY),
+      resolved_at: null,
+    })
+
+    // ---- 予定 ----
+    // [部門, 曜日(0=日), 開始時, 開始分, 終了時, 終了分, 題名, 通常の場所, 雨天の場所]
+    const patterns = [
+      [1, 2, 17, 0, 18, 30, '練習', 1, 2],
+      [1, 4, 17, 0, 18, 30, '練習', 1, 2],
+      [1, 6, 9, 0, 12, 0, '練習', 4, 2],
+      [2, 1, 18, 0, 20, 0, '練習', 2, null],
+      [2, 3, 18, 0, 20, 0, '練習', 5, null],
+      [2, 5, 18, 0, 20, 0, '練習', 2, null],
+      [3, 2, 16, 30, 18, 0, '練習', 3, 5],
+      [3, 6, 9, 0, 11, 0, '練習', 3, 5],
+    ]
+    let eventId = 1
+    function addEvent(o) {
+      const ev = {
+        id: eventId++,
+        department_id: o.department_id,
+        title: o.title,
+        starts_at: o.starts_at,
+        ends_at: o.ends_at,
+        place_normal_id: o.place_normal_id,
+        place_rain_id: o.place_rain_id || null,
+        place_mode: o.place_mode || 'NORMAL',
+        place_switched_at: o.place_switched_at || null,
+        attendance_required: o.attendance_required !== false,
+        attendance_deadline: o.attendance_deadline || null,
+        created_by: o.created_by,
+        created_at: ago(20 * DAY),
+        canceled_at: o.canceled_at || null,
+        note: o.note || null,
+      }
+      db.events.push(ev)
+      return ev
+    }
+    const firstCoach = (deptId) => (deptId ? coaches[deptId][0].id : office1.id)
+
+    // 今日の特別な予定（サッカーは雨天時の場所に切り替え、バスケは中止）
+    const todaySoccer = addEvent({
+      department_id: 1,
+      title: '練習',
+      starts_at: at(today, 17, 0),
+      ends_at: at(today, 18, 30),
+      place_normal_id: 1,
+      place_rain_id: 2,
+      place_mode: 'RAIN',
+      place_switched_at: ago(2 * HOUR),
+      attendance_deadline: at(addDays(today, -1), 20, 0),
+      created_by: coach.id,
+    })
+    const todayBasket = addEvent({
+      department_id: 2,
+      title: '練習',
+      starts_at: at(today, 18, 0),
+      ends_at: at(today, 20, 0),
+      place_normal_id: 2,
+      canceled_at: ago(3 * HOUR),
+      attendance_deadline: at(addDays(today, -1), 20, 0),
+      created_by: coaches[2][0].id,
+    })
+
+    for (let offset = -21; offset <= 35; offset++) {
+      const day = addDays(today, offset)
+      for (const [deptId, wd, sh, sm, eh, em, title, normal, rain] of patterns) {
+        if (day.getDay() !== wd) continue
+        if (offset === 0 && (deptId === 1 || deptId === 2)) continue // 上で作った
+        addEvent({
+          department_id: deptId,
+          title,
+          starts_at: at(day, sh, sm),
+          ends_at: at(day, eh, em),
+          place_normal_id: normal,
+          place_rain_id: rain,
+          attendance_deadline: at(addDays(day, -1), 20, 0),
+          created_by: firstCoach(deptId),
+        })
+      }
+    }
+    // 夜に開いてもホームで確かめられるように、明日からの予定にも雨天の切り替えと中止を 1 つずつ置く
+    const upcoming = (deptId) =>
+      db.events
+        .filter((e) => e.department_id === deptId && new Date(e.starts_at) >= addDays(today, 1))
+        .sort((a, b) => new Date(a.starts_at) - new Date(b.starts_at))[0]
+    const nextSoccer = upcoming(1)
+    nextSoccer.place_mode = 'RAIN'
+    nextSoccer.place_switched_at = ago(1 * HOUR)
+    const nextTrack = upcoming(3)
+    nextTrack.canceled_at = ago(5 * HOUR)
+
+    // 陸上の合宿（日をまたぐ予定）
+    addEvent({
+      department_id: 3,
+      title: '冬合宿',
+      starts_at: at(addDays(today, 8), 9, 0),
+      ends_at: at(addDays(today, 10), 15, 0),
+      place_normal_id: 3,
+      attendance_deadline: at(addDays(today, 4), 20, 0),
+      created_by: coaches[3][0].id,
+      note: '持ち物：着替え 3 日分・水筒・保険証のコピー',
+    })
+    // クラブ全体の予定
+    addEvent({
+      department_id: null,
+      title: 'クラブ交流会',
+      starts_at: at(addDays(today, 3), 10, 0),
+      ends_at: at(addDays(today, 3), 12, 0),
+      place_normal_id: 4,
+      place_rain_id: 2,
+      attendance_deadline: at(addDays(today, 1), 20, 0),
+      created_by: office1.id,
+    })
+    addEvent({
+      department_id: null,
+      title: 'クラブ総会',
+      starts_at: at(addDays(today, 12), 19, 0),
+      ends_at: at(addDays(today, 12), 20, 30),
+      place_normal_id: 6,
+      attendance_deadline: at(addDays(today, 9), 20, 0),
+      created_by: office1.id,
+    })
+    addEvent({
+      department_id: null,
+      title: '公園の清掃活動',
+      starts_at: at(addDays(today, -5), 9, 0),
+      ends_at: at(addDays(today, -5), 10, 30),
+      place_normal_id: 4,
+      attendance_required: false,
+      created_by: office1.id,
+    })
+
+    // ---- 出欠 ----
+    // デモ用の人の、これからの予定は答えずに残す（自分で押して確かめられるように）
+    const demoIds = new Set([
+      parent.id,
+      sakura.id,
+      yamato.id,
+      shota.id,
+      coach.id,
+      member.id,
+      rin.id,
+      office1.id,
+    ])
+    const studentsOf = (deptId) =>
+      db.memberships
+        .filter((m) => m.department_id === deptId && m.role === 'STUDENT')
+        .map((m) => m.user_id)
+    const guardiansOf = (childId) =>
+      db.guardian_students.filter((g) => g.student_id === childId).map((g) => g.guardian_id)
+    let attendanceId = 1
+    for (const ev of db.events) {
+      if (!ev.attendance_required) continue
+      const start = new Date(ev.starts_at)
+      const daysAhead = (start - today) / DAY
+      if (daysAhead > 14) continue
+      const future = start > now
+      const p = future ? Math.max(0.25, 0.7 - daysAhead * 0.05) : 0.95
+      const targets = ev.department_id ? studentsOf(ev.department_id) : db.users.map((u) => u.id)
+      for (const userId of targets) {
+        if (future && demoIds.has(userId)) continue
+        if (rand() > p) continue
+        const by = guardiansOf(userId)
+        const answeredBy = by.length && rand() < 0.7 ? by[0] : userId
+        const answeredAt = new Date(
+          Math.min(start.getTime() - HOUR, now.getTime() - rand() * 3 * DAY),
+        )
+        db.attendances.push({
+          id: attendanceId++,
+          event_id: ev.id,
+          user_id: userId,
+          status: rand() < 0.8 ? 'PRESENT' : 'ABSENT',
+          memo: null,
+          answered_by: answeredBy,
+          answered_at: answeredAt.toISOString(),
+        })
+      }
+    }
+
+    // ---- 連絡 ----
+    function recipientsFor(departmentId, senderId) {
+      const ids = departmentId
+        ? [
+            ...new Set(
+              db.memberships.filter((m) => m.department_id === departmentId).map((m) => m.user_id),
+            ),
+          ]
+        : db.users.map((u) => u.id)
+      return ids.filter((id) => id !== senderId)
+    }
+    let announcementId = 1
+    // demoRead: デモ用の人が読んだか（書いていなければ読んだことにする）
+    function addAnnouncement(o) {
+      const a = {
+        id: announcementId++,
+        department_id: o.department_id,
+        sender_id: o.sender_id,
+        event_id: o.event_id || null,
+        event_action: o.event_action || null,
+        title: o.title,
+        body: o.body,
+        is_urgent: !!o.is_urgent,
+        created_at: ago(o.ago),
+        edited_at: null,
+        renotify_count: 0,
+      }
+      db.announcements.push(a)
+      for (const userId of recipientsFor(a.department_id, a.sender_id)) {
+        let read
+        if (demoIds.has(userId)) read = !(o.unreadFor || []).includes(userId)
+        else read = rand() < o.readRate
+        const readAt = read ? new Date(now.getTime() - rand() * o.ago).toISOString() : null
+        db.announcement_recipients.push({ announcement_id: a.id, user_id: userId, read_at: readAt })
+      }
+      return a
+    }
+    addAnnouncement({
+      department_id: null,
+      sender_id: office1.id,
+      title: '不審者情報について',
+      body: '本日、みどり台 2 丁目付近で不審者の情報がありました。\n練習の行き帰りは、できるだけ複数で行動してください。お迎えの方は、グラウンドの入口までお願いします。',
+      is_urgent: true,
+      ago: 100 * MIN,
+      readRate: 0.35,
+      unreadFor: [parent.id, sakura.id, yamato.id, shota.id, coach.id, member.id, rin.id],
+    })
+    addAnnouncement({
+      department_id: 1,
+      sender_id: coach.id,
+      event_id: todaySoccer.id,
+      event_action: 'RAIN',
+      title: '【雨天】今日の練習は中央市民体育館で行います',
+      body: 'グラウンドが使えないため、今日の練習は雨天時の場所（中央市民体育館）で行います。室内シューズを持ってきてください。',
+      ago: 2 * HOUR,
+      readRate: 0.5,
+      unreadFor: [parent.id, sakura.id],
+    })
+    addAnnouncement({
+      department_id: 2,
+      sender_id: coaches[2][0].id,
+      event_id: todayBasket.id,
+      event_action: 'CANCEL',
+      title: '【中止】今日の練習は中止します',
+      body: '指導者の都合により、今日の練習は中止します。次回は通常どおりです。',
+      ago: 3 * HOUR,
+      readRate: 0.6,
+    })
+    addAnnouncement({
+      department_id: 1,
+      sender_id: coach.id,
+      event_id: nextSoccer.id,
+      event_action: 'RAIN',
+      title: `【雨天】${root.U.md(nextSoccer.starts_at)}の練習は中央市民体育館で行います`,
+      body: '雨の予報のため、雨天時の場所に切り替えます。室内シューズを持ってきてください。',
+      ago: 1 * HOUR,
+      readRate: 0.3,
+      unreadFor: [parent.id, sakura.id],
+    })
+    addAnnouncement({
+      department_id: 3,
+      sender_id: coaches[3][0].id,
+      event_id: nextTrack.id,
+      event_action: 'CANCEL',
+      title: `【中止】${root.U.md(nextTrack.starts_at)}の練習は中止します`,
+      body: '競技場の整備のため、この日の練習は中止します。',
+      ago: 5 * HOUR,
+      readRate: 0.7,
+      unreadFor: [coach.id, shota.id],
+    })
+    addAnnouncement({
+      department_id: 1,
+      sender_id: coach.id,
+      title: '年末の練習日程について',
+      body: '年末は 12/28 まで練習します。年始は 1/6 からです。都合の悪い日は出欠で「欠席」にしてください。',
+      ago: 2 * DAY,
+      readRate: 0.48,
+      unreadFor: [parent.id],
+    })
+    addAnnouncement({
+      department_id: null,
+      sender_id: office1.id,
+      title: 'クラブ交流会のお知らせ',
+      body: '部門をこえて交流する会を開きます。ご家族での参加も歓迎です。出欠は予定の画面から答えてください。',
+      ago: 3 * DAY,
+      readRate: 0.8,
+    })
+    addAnnouncement({
+      department_id: 3,
+      sender_id: coaches[3][0].id,
+      title: '冬合宿のしおり',
+      body: '冬合宿のしおりです。持ち物と集合の時刻を確かめておいてください。',
+      ago: 4 * DAY,
+      readRate: 0.55,
+      unreadFor: [coach.id, shota.id],
+    })
+    addAnnouncement({
+      department_id: 2,
+      sender_id: coaches[2][1].id,
+      title: 'ユニフォームの注文について',
+      body: '新しいユニフォームの注文を受け付けます。サイズを月末までに教えてください。',
+      ago: 6 * DAY,
+      readRate: 0.9,
+    })
+    addAnnouncement({
+      department_id: null,
+      sender_id: office2.id,
+      title: '年末年始の施設の休み',
+      body: '12/29〜1/3 は、市の施設が休みのため、すべての活動を休みます。',
+      ago: 10 * DAY,
+      readRate: 0.95,
+    })
+    addAnnouncement({
+      department_id: 1,
+      sender_id: coaches[1][1].id,
+      title: '練習試合の結果',
+      body: '先週の練習試合は 2 対 1 で勝ちました。みんなよく走りました。',
+      ago: 12 * DAY,
+      readRate: 0.9,
+    })
+
+    db.demo = {
+      office: office1.id,
+      coach: coach.id,
+      parent: parent.id,
+      child: sakura.id,
+      member: member.id,
+    }
+    return db
+  }
+
+  function dateOnly(d) {
+    const x = new Date(d)
+    return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`
+  }
+
+  root.MockData = { build, PASSWORD, dateOnly }
+})(window)
