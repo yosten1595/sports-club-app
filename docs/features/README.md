@@ -21,7 +21,7 @@
 | 8 | [announcement.md](announcement.md) | 連絡・全体連絡・既読・再通知 | NTC-01〜03、07、08 | 作成済み |
 | 9 | [attendance.md](attendance.md) | 出欠・自動の催促 | ATT-01〜04 | 作成済み |
 | 10 | [qa.md](qa.md) | 質問・問い合わせ・Q&A | QA-01〜03、05〜07 | 作成済み |
-| 11 | message.md | グループ・個別メッセージ・ユーザー検索・お気に入り | MSG-01〜05、07 | 未作成 |
+| 11 | [message.md](message.md) | グループ・個別メッセージ・ユーザー検索・お気に入り | MSG-01〜05、07 | 作成済み |
 | 12 | report.md | 通報と対応 | MSG-06、ADM-06 | 未作成 |
 | 13 | dashboard.md | 全体の状況 | ADM-01 | 未作成 |
 

@@ -212,7 +212,7 @@
 
 1. その人の部門の所属と、クラブ会員の所属を消す。それぞれ REVOKE として記録する。
 2. 親子の結び付きをすべて消す（その人が保護者でも子でも）。UNLINK として記録する。
-3. グループから外す（`conversation_members.left_at`。詳しくは message.md）。
+3. グループから外す（`conversation_members.left_at`）。外したグループごとに「〇〇さんがグループから外れました」のお知らせを入れる（やめたことは書かない）。個別メッセージは残し、相手は読めるが送れない（[メッセージの機能定義書 5.6・5.9](message.md#59-メンバーの出入り)）。
 4. `users.deleted_at` に今の日時を入れ、セッションをすべて消す。
 5. Web Push の端末の登録（`push_subscriptions`）をすべて消す。まだ送っていない通知は、ワーカーが送る前に外す（[通知の機能定義書 5.6・5.7](notification.md#56-web-push-の端末の登録)）。
 
@@ -512,8 +512,8 @@ sequenceDiagram
 | 内容 | 決めるところ |
 |------|-------------|
 | 閉鎖の連絡の、宛先の数え方と通知の送り直し | 宛先は [announcement.md 5.11](announcement.md#511-ほかの機能が作る連絡)（決定済み）。送り直しは [notification.md 5.7](notification.md#57-送り直しと送れなかった通知)（決定済み） |
-| やめた人をグループから外すときの、トークの表示（「〇〇さんが退出しました」など） | message.md |
-| ユーザー検索で `user_directory`・`membership_directory` を使うこと | message.md |
+| やめた人をグループから外すときの、トークの表示（「〇〇さんが退出しました」など） | [message.md 5.6](message.md#56-お知らせだれが入った外れたなど)（決定済み。「〇〇さんがグループから外れました」） |
+| ユーザー検索で `user_directory`・`membership_directory` を使うこと | [message.md 5.12・9 章](message.md#512-ユーザー検索)（決定済み） |
 | 連絡先で、事務局・指導者の携帯番号と、部門・クラブの代表番号を見せる方法 | [calendar-contacts.md 9 章](calendar-contacts.md#9-dbrlsで守る範囲)（決定済み） |
 | 閉鎖した部門の過去の記録を、事務局が見る画面の動き | 予定は決めた（[予定の機能定義書 UC-SCH-06](schedule.md#uc-sch-06-閉鎖した部門の予定を見る事務局)。カレンダーは [calendar-contacts.md 5.8](calendar-contacts.md#58-閉鎖した部門の記録のカレンダー)）。連絡は [announcement.md UC-ANN-06](announcement.md#uc-ann-06-閉鎖した部門の連絡を見る事務局)（決定済み）、質問・Q&A は [qa.md UC-QA-08](qa.md#uc-qa-08-閉鎖した部門の質問を見る事務局)（決定済み） |
 
