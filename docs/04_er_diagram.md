@@ -288,15 +288,19 @@ erDiagram
     events ||--o{ announcements : "予定の変更の連絡"
     departments ||--o{ questions : "質問先"
     users ||--o{ questions : "質問する"
+    questions ||--o{ question_posts : "やり取りの書き込み"
+    users ||--o{ question_posts : "書き込む"
+    question_posts ||--o{ question_post_mentions : "メンション"
+    users ||--o{ question_post_mentions : "メンションされる"
     departments ||--o{ faqs : "Q&Aを持つ"
-    questions |o--o| faqs : "もとの質問"
+    questions |o--o{ faqs : "もとの質問"
     users ||--o{ notifications : "通知を受け取る"
     notifications ||--o{ notification_deliveries : "送る先"
     push_subscriptions |o--o{ notification_deliveries : "Web Pushの端末"
     users ||--o{ push_subscriptions : "Web Pushの登録"
     users ||--o{ notification_settings : "通知の設定"
     announcements ||--o{ announcement_images : "写真（最大4枚）"
-    questions ||--o{ question_images : "写真（質問・回答それぞれ最大4枚）"
+    question_posts ||--o{ question_images : "写真（書き込みごとに最大4枚）"
 
     announcements {
         bigint id PK
@@ -330,9 +334,8 @@ erDiagram
 
     question_images {
         bigint id PK
-        bigint question_id FK
-        varchar part "QUESTION/ANSWER"
-        smallint sort_order "0から（partごと）"
+        bigint post_id FK
+        smallint sort_order "0から"
         varchar storage_key
         varchar thumbnail_key "NULL可"
         varchar content_type
@@ -352,11 +355,33 @@ erDiagram
         bigint id PK
         bigint department_id FK "事務局への問い合わせはNULL"
         bigint asked_by FK "質問・問い合わせをした人"
-        text body
-        text answer "NULL可"
-        bigint answered_by FK "NULL可"
-        timestamptz answered_at "NULL可"
+        varchar status "OPEN/RESOLVED/WITHDRAWN"
+        varchar last_post_side "ASKER/ANSWERER"
+        timestamptz last_posted_at
+        timestamptz first_answered_at "NULL可"
+        bigint resolved_by FK "NULL可"
+        timestamptz resolved_at "NULL可"
+        timestamptz withdrawn_at "NULL可"
+        uuid request_id
         timestamptz created_at
+        timestamptz updated_at
+    }
+
+    question_posts {
+        bigint id PK
+        bigint question_id FK
+        bigint author_id FK
+        varchar side "ASKER/ANSWERER"
+        text body "写真があれば空でもよい"
+        uuid request_id
+        timestamptz created_at
+        timestamptz updated_at
+        timestamptz edited_at "NULL可"
+    }
+
+    question_post_mentions {
+        bigint post_id PK,FK
+        bigint user_id PK,FK
     }
 
     faqs {
@@ -367,6 +392,7 @@ erDiagram
         text answer
         boolean published
         smallint sort_order
+        bigint created_by FK
         timestamptz created_at
         timestamptz updated_at
     }
@@ -374,7 +400,7 @@ erDiagram
     notifications {
         bigint id PK
         bigint user_id FK
-        varchar type "ANNOUNCEMENT/EVENT/REMINDER/ANSWER/MESSAGE/REPORT/FACILITY"
+        varchar type "ANNOUNCEMENT/EVENT/REMINDER/QUESTION/ANSWER/MESSAGE/REPORT/FACILITY"
         varchar source_key "操作の印（1人1通）"
         varchar title
         text body
@@ -586,7 +612,7 @@ erDiagram
 - **写真を返すときは、付けた先を見る権限をサーバーで確かめる**。SNSーapp は画像を CloudFront からだれでも開ける URL で配ったが、このアプリでは子どもの写真やトークの中身を扱うため、そうしない。確かめたあとに、**短い時間（数分）だけ使える URL** を発行して返す。保存先（バケット）は公開しない。
 - 保存先のキーには、ユーザーや部門の名前を入れず、推測できない値（UUID）を使う。例：`messages/{UUID}.jpg`、小さい版は `messages/{UUID}.thumb.jpg`。
 - 通報（2.8）で事務局に返す 11 件のメッセージには、その写真も含める。メッセージを非表示（`hidden_at`）にすると、参加者には写真の URL も返さない。
-- `question_images.part` で、質問の写真か回答の写真かを分ける。Q&A（`faqs`）には写真を写さないので、`faqs` には写真のテーブルを作らない。
+- 質問の写真は、やり取りの書き込み（`question_posts`）ごとに付ける（`question_images.post_id`）。質問の本文も回答も書き込みなので、前の「質問か回答か」の列（`part`）は使わない。Q&A（`faqs`）には写真を写さないので、`faqs` には写真のテーブルを作らない。
 - 写真は、付けた先と同じく消さずに残す。付けた先の行は論理削除や非表示で残るため、ON DELETE CASCADE は、作り間違いの施設の削除（2.10）のときだけ働く。
 - 送った人は、あとから写真を足す・消すことができる。消すときは行を消さず `deleted_at` を入れる（保存先のファイルも残す）。嫌がらせの写真を、通報のあとに送った人が消しても、事務局が確かめられるようにするため。消した写真は、通報の対応のときを除いて、だれにも返さない。
 - 消した写真を残すので、`sort_order` は 4 以上になることがある（足すたびに、消した写真を含めた最大の値に 1 を足す）。並び順に使うのは大小だけ。
@@ -633,8 +659,10 @@ erDiagram
 | place_statuses | チェック制約 `stage IN ('UNAVAILABLE', 'CAUTION')`、`starts_on <= ends_on`（両方あるとき）、`resolved_at` と `resolved_by` は両方 NULL か両方あり。一意制約 `(created_by, request_id)`。インデックス `(place_id, resolved_at)`。外部キーは ON DELETE CASCADE | 状況の形を守る・二重の送信を防ぐ・施設ごとの未解決の状況を取り出す |
 | place_status_logs | チェック制約 `action IN ('CREATE', 'UPDATE', 'RESOLVE', 'REOPEN')`。インデックス `(status_id, created_at)`。外部キーは ON DELETE CASCADE | 履歴の種類を限る・状況ごとの履歴を読む |
 | place_notes | インデックス `(place_id, created_at, id)`。外部キーは ON DELETE CASCADE | 施設ごとの書き込みを新しい順に読む |
-| question_images | 一意制約 `(question_id, part, sort_order)`。チェック制約 `sort_order >= 0`、`width > 0`、`height > 0`、`part IN ('QUESTION', 'ANSWER')`。外部キーは ON DELETE CASCADE | 質問・回答それぞれの順番。4 枚までは上と同じくアプリで確かめる |
-| messages・questions | チェック制約は付けない（本文が空かどうかと写真の枚数は、別のテーブルにまたがるため） | 「本文か写真のどちらかは必須」はアプリで確かめる |
+| question_images | 一意制約 `(post_id, sort_order)`。チェック制約 `sort_order >= 0`、`width > 0`、`height > 0`。外部キーは ON DELETE CASCADE | 書き込みごとの順番。4 枚までは上と同じくアプリで確かめる |
+| questions | 一意制約 `(asked_by, request_id)`。チェック制約：`status`・`last_post_side` の値、解決・取り下げの列は状態に合うときだけ。インデックス `(department_id, status, last_post_side, last_posted_at)`・`(asked_by, last_posted_at)` | 二重の送信を防ぐ・受付の一覧と未回答の数（[質問・Q&A の機能定義書 8 章](features/qa.md#8-データ)） |
+| question_posts | 一意制約 `(author_id, request_id)`。チェック制約 `side IN ('ASKER', 'ANSWERER')`。インデックス `(question_id, id)` | 二重の送信を防ぐ・やり取りを古い順に読む |
+| messages・question_posts | チェック制約は付けない（本文が空かどうかと写真の枚数は、別のテーブルにまたがるため） | 「本文か写真のどちらかは必須」はアプリで確かめる |
 
 ## 4. テーブル一覧
 
@@ -663,8 +691,10 @@ erDiagram
 | 連絡・質問・通知 | announcements | 連絡 | NTC-01 |
 | | announcement_images | 連絡の写真 | NTC-08 |
 | | announcement_recipients | 連絡の宛先と既読 | NTC-02, NTC-03 |
-| | questions | 質問と回答 | QA-01, QA-02 |
-| | question_images | 質問・回答の写真 | QA-07 |
+| | questions | 質問・問い合わせ（状態） | QA-01, QA-02, QA-05 |
+| | question_posts | 質問のやり取りの書き込み（質問の本文・続き・回答） | QA-01, QA-02, QA-05 |
+| | question_post_mentions | 書き込みのメンション | QA-01, QA-05 |
+| | question_images | 書き込みの写真 | QA-07 |
 | | faqs | Q&A | QA-03 |
 | | notifications | 通知（ベルの一覧） | NTC-04 |
 | | notification_deliveries | 通知の送る先（メール・Web Push の端末ごと。アウトボックス） | NTC-04 |
@@ -678,7 +708,7 @@ erDiagram
 | | reports | 通報 | MSG-06, ADM-06 |
 | | report_actions | 通報への対応の記録 | ADM-06 |
 
-合計 36 テーブル。各テーブルの列の詳しい定義（型・NULL・既定値）は、実装の前に追記する。
+合計 38 テーブル。各テーブルの列の詳しい定義（型・NULL・既定値）は、実装の前に追記する。
 
 ## 5. 今後決めること
 

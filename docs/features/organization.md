@@ -515,7 +515,7 @@ sequenceDiagram
 | やめた人をグループから外すときの、トークの表示（「〇〇さんが退出しました」など） | message.md |
 | ユーザー検索で `user_directory`・`membership_directory` を使うこと | message.md |
 | 連絡先で、事務局・指導者の携帯番号と、部門・クラブの代表番号を見せる方法 | [calendar-contacts.md 9 章](calendar-contacts.md#9-dbrlsで守る範囲)（決定済み） |
-| 閉鎖した部門の過去の記録を、事務局が見る画面の動き | 予定は決めた（[予定の機能定義書 UC-SCH-06](schedule.md#uc-sch-06-閉鎖した部門の予定を見る事務局)。カレンダーは [calendar-contacts.md 5.8](calendar-contacts.md#58-閉鎖した部門の記録のカレンダー)）。連絡は [announcement.md UC-ANN-06](announcement.md#uc-ann-06-閉鎖した部門の連絡を見る事務局)（決定済み）、質問は qa.md |
+| 閉鎖した部門の過去の記録を、事務局が見る画面の動き | 予定は決めた（[予定の機能定義書 UC-SCH-06](schedule.md#uc-sch-06-閉鎖した部門の予定を見る事務局)。カレンダーは [calendar-contacts.md 5.8](calendar-contacts.md#58-閉鎖した部門の記録のカレンダー)）。連絡は [announcement.md UC-ANN-06](announcement.md#uc-ann-06-閉鎖した部門の連絡を見る事務局)（決定済み）、質問・Q&A は [qa.md UC-QA-08](qa.md#uc-qa-08-閉鎖した部門の質問を見る事務局)（決定済み） |
 
 **将来の拡張**（MVP では作らない）
 
