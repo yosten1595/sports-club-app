@@ -127,7 +127,7 @@
 
 | 種類（`type`） | 設定の画面の名前 | 何を知らせるか | 決めるところ |
 |---------------|---------------|-------------|-----------|
-| `ANNOUNCEMENT` | 連絡 | 部門の連絡・全体連絡（緊急連絡を含む）、部門の閉鎖の連絡、施設の名前・住所を直したときの連絡 | [announcement.md 5.12](announcement.md#512-通知)、[organization.md 5.2](organization.md#52-部門の閉鎖再開削除)、[facility.md 5.7](facility.md#57-名前住所を直したときの連絡) |
+| `ANNOUNCEMENT` | 連絡 | 部門の連絡・全体連絡（緊急連絡を含む）、予定の参加者への連絡、部門の閉鎖の連絡、施設の名前・住所を直したときの連絡 | [announcement.md 5.12](announcement.md#512-通知)、[organization.md 5.2](organization.md#52-部門の閉鎖再開削除)、[facility.md 5.7](facility.md#57-名前住所を直したときの連絡) |
 | `EVENT` | 予定 | 予定の登録、変更・中止・中止の取り消し・雨天時への切り替えの連絡 | [schedule.md 5.7・5.8](schedule.md#57-登録の通知) |
 | `REMINDER` | 出欠の催促 | 回答期限の前日の 18:00 に、答えていない出欠 | [attendance.md 5.6](attendance.md#56-自動の催促) |
 | `ANSWER` | 質問への回答 | 自分の質問・問い合わせへの回答 | qa.md |
