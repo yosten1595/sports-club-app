@@ -62,6 +62,28 @@
     return 0
   }
 
+  // ---- 戻ったときのスクロールの位置（画面設計書 6 章） ----
+  // 履歴の 1 つ 1 つに印（scrollKey）を付け、その印ごとにスクロールの位置を覚える。
+  // 印がもう付いている履歴は、戻る・進むで来たか、同じ画面の描き直し → 覚えた位置に戻す。
+  // 印がない履歴は、新しく開いた画面 → いちばん上から出す。
+  if ('scrollRestoration' in history) history.scrollRestoration = 'manual' // ブラウザ任せにしない
+  const scrollMemo = {}
+  let currentKey = null
+  function historyKey() {
+    const state = history.state || {}
+    if (state.scrollKey) return { key: state.scrollKey, revisit: true }
+    const key = `k${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+    history.replaceState({ ...state, scrollKey: key }, '')
+    return { key, revisit: false }
+  }
+  window.addEventListener(
+    'scroll',
+    () => {
+      if (currentKey) scrollMemo[currentKey] = window.scrollY
+    },
+    { passive: true },
+  )
+
   function render() {
     const { path, query } = parseHash()
     const user = S.currentUser()
@@ -107,11 +129,14 @@
       title = 'ページが見つかりません'
     }
     UI.closeModal() // ほかの画面に移ったら、開いていたモーダルは閉じる
+    const { key, revisit } = historyKey()
+    currentKey = null // 中身を入れ替える間のスクロールは覚えない（短い画面で位置が 0 に縮むため）
     app.innerHTML = html
     if (shown && found.after) found.after(app, ctx)
     document.title = `${title} - クラブ連絡アプリ（プロトタイプ）`
     renderDemoBar(user)
-    window.scrollTo(0, 0)
+    window.scrollTo(0, revisit ? scrollMemo[key] || 0 : 0)
+    currentKey = key
   }
 
   function notFound(ctx) {
