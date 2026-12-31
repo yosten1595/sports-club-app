@@ -924,11 +924,20 @@ select {
 .more {
   color: var(--muted);
 }
+/* 表全体を 1 つのスクロールにする（日付の部分だけをスクロールにすると、スクロールバーの幅だけ列がずれるため） */
 .week {
   background: #fff;
   border: 1px solid var(--line);
   border-radius: 12px;
-  overflow: hidden;
+  max-height: 70vh;
+  overflow-y: auto;
+}
+.wk-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: #fff;
+  border-bottom: 1px solid var(--line);
 }
 .wk-head,
 .wk-multi,
@@ -975,8 +984,6 @@ select {
 }
 .wk-body {
   border-top: 1px solid var(--line);
-  max-height: 60vh;
-  overflow-y: auto;
 }
 .wk-hour {
   font-size: 0.6875rem;
