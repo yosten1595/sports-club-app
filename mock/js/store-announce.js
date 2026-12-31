@@ -151,6 +151,12 @@
     if (!st.targets.length) return { error: 'NO_UNREAD' }
     a.renotify_count += 1
     a.last_renotified_at = nowIso()
+    // 再通知は別の操作なので、別の印で作る（notification.md 5.3）
+    S.notifyAnnouncement(
+      { ...a, title: `（再通知）${a.title}` },
+      st.targets.map((x) => x.user.id),
+      `announcement-renotify:${a.id}:${a.renotify_count}`,
+    )
     S.save()
     return { sent: st.targets.length, count: a.renotify_count }
   }

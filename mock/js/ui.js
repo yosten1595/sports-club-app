@@ -121,7 +121,8 @@
   function shell(ctx, route, body) {
     const u = ctx.user
     const tabs = tabsFor(u)
-    const unread = S.unreadAnnouncements(u).length // ベルの数（このプロトタイプでは未読の連絡の数。通知の一覧は 6 つ目の PR）
+    const unread = S.unreadAnnouncements(u).length // 下のタブの「連絡」の数（未読の連絡）
+    const bell = S.unreadNotificationCount(u) // ベルの数（通知の一覧の未読。notification.md 5.8）
     const scopeSelect = route.scope && S.showsScope(u) ? scopeSelector(ctx) : ''
     const back = route.back
       ? `<button class="icon-btn" data-action="back" aria-label="戻る">←</button>`
@@ -177,7 +178,7 @@
             <div class="header-right">
               ${route.actions ? route.actions(ctx) : ''}
               ${scopeSelect}
-              <a class="icon-btn bell" href="#/notifications" aria-label="通知 未読 ${unread} 件">🔔${unread ? `<span class="bell-count">${unread}</span>` : ''}</a>
+              <a class="icon-btn bell" href="#/notifications" aria-label="通知 未読 ${bell} 件">🔔${bell ? `<span class="bell-count">${bell > 99 ? '99+' : bell}</span>` : ''}</a>
               ${childSettings}
             </div>
           </header>

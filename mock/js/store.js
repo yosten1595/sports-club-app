@@ -8,12 +8,15 @@
   'use strict'
 
   const { startOfDay, addDays, DAY } = root.U
-  const KEY = 'sports-club-mock-v5' // データの形を変えたら番号を上げる（古いデータは作り直す）
+  const KEY = 'sports-club-mock-v6' // データの形を変えたら番号を上げる（古いデータは作り直す）
   const SESSION_KEY = 'sports-club-mock-session'
   const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/
   const DATE = /^\d{4}-\d{2}-\d{2}$/
 
   let state = null
+  const builders = [] // データを作った直後に動かすもの（ほかの store-*.js が足す。例：ダミーの通知）
+  /** onBuild(fn)：fn(db, now) をデータを作った直後に動かす。Store の関数を使える */
+  const onBuild = (fn) => builders.push(fn)
 
   function load() {
     const now = new Date()
@@ -24,6 +27,7 @@
     }
     if (!state || !state.db) {
       state = { seededDay: startOfDay(now).toISOString(), db: root.MockData.build(now) }
+      for (const fn of builders) fn(state.db, now)
       save()
       return
     }
@@ -281,6 +285,7 @@
 
   root.Store = {
     load,
+    onBuild,
     save,
     reset,
     db,

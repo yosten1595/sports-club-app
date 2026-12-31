@@ -2,7 +2,7 @@
  * トーク（グループ・個別メッセージ・ユーザー検索・お気に入り）の操作と決まり（5 つ目の PR）。Store に足す。
  * 決まり：message.md 2 章・5 章、通報できるメッセージは report.md 5.2
  * 本番ではサーバーと RLS が確かめる決まり（メンバーでないトークは事務局も読めない など）も、ここで確かめる。
- * 通知はプロトタイプでは届かないので、「だれに通知するか」を返して画面に出すだけにする。
+ * 通知はプロトタイプでは届かないので、「だれに通知するか」を返して画面に出し、ベルの一覧に入れる（store-notify.js）。
  */
 ;(function (root) {
   'use strict'
@@ -125,7 +125,7 @@
   }
 
   // ---- 知らせ方（message.md 5.7） ----
-  /** 全体の値（SCR-40 の「メッセージ」。設定画面は 6 つ目の PR）。最初は「全部」 */
+  /** 全体の値（SCR-40 の「メッセージ」の知らせ方）。最初は「全部」 */
   function globalMode(u) {
     const row = db().notification_settings.find((s) => s.user_id === u.id && s.type === 'MESSAGE')
     return (row && row.message_mode) || 'ALL'
@@ -164,7 +164,7 @@
   const totalUnread = (u) =>
     canTalk(u) ? myConversations(u).reduce((n, c) => n + unreadCount(u, c), 0) : 0
   /** いちばん新しいメッセージまで既読にする（前に戻さない） */
-  function markRead(u, c) {
+  function markTalkRead(u, c) {
     const list = visibleMessages(u, c)
     if (!list.length) return
     const r = memberRow(c, u.id)
@@ -235,9 +235,9 @@
   }
   /**
    * 知らせ方ごとに、通知を作る人を決める（送った人を除くメンバーで、今トークを使える人）。
-   * 「開くまで 1 件」は、既読の位置より後に、まだ通知を作るメッセージがないときだけ 1 件
+   * 「開くまで 1 件」は、今の既読の位置でまだ通知を作っていないときだけ 1 件
    */
-  function notifyTargets(c, sender, newMessage) {
+  function notifyTargets(c, sender) {
     const result = { notified: [], silent: [] }
     for (const x of members(c)) {
       if (x.id === sender.id || !canTalk(x)) continue
@@ -247,10 +247,9 @@
         continue
       }
       if (mode === 'UNTIL_OPEN') {
-        const pos = readPosition(x, c)
-        const pending = visibleMessages(x, c).some(
-          (m) => m.id > pos && m.id !== newMessage.id && m.sender_id !== x.id && m.kind === 'USER',
-        )
+        // 今の既読の位置で、もう 1 件作っていれば、開くまでは作らない（オフの間に届いた未読があっても 1 件は作る）
+        const key = `message-unread:${c.id}:${readPosition(x, c)}`
+        const pending = db().notifications.some((n) => n.user_id === x.id && n.source_key === key)
         if (pending) {
           result.silent.push(x)
           continue
@@ -286,9 +285,29 @@
       })
     c.last_message_at = now
     memberRow(c, u.id).last_read_message_id = m.id // 自分が送った分まで既読
-    const targets = notifyTargets(c, u, m)
+    const targets = notifyTargets(c, u)
+    notifyMessage(c, u, targets.notified)
     S.save()
     return { message: m, ...targets }
+  }
+
+  /**
+   * ベルの一覧に入れる（本文は入れない）。「全部」「開くまで 1 件」とも、既読の位置ごとに 1 件にまとめる
+   * （開くまで、2 通目からはベルの行を増やさない。message.md 5.7）。「全部」の人には、本番では 2 通目からも
+   * メール・Web Push の送る先だけを足して鳴らす。「オフ」の人と、「開くまで 1 件」でもう通知がある人は、notifyTargets で外れている
+   */
+  function notifyMessage(c, sender, people) {
+    for (const x of people) {
+      S.notify({
+        type: 'MESSAGE',
+        key: `message-unread:${c.id}:${readPosition(x, c)}`,
+        userIds: [x.id],
+        title: S.messageTitle(c, sender),
+        body: '',
+        link: `/talk/${c.id}`,
+        noSave: true,
+      })
+    }
   }
 
   // ---- 取り消す（message.md 5.5） ----
@@ -346,6 +365,17 @@
       // 前の端：通報した人がそのとき見られた範囲（report.md 5.3）
       context_from_message_id: c.type === 'GROUP' ? r.joined_after_message_id || 0 : 0,
       created_at: nowIso(),
+    })
+    const rep = db().reports[db().reports.length - 1]
+    // 事務局に知らせる（通報された本人を除く。中身は入れない。report.md 5.7）
+    S.notify({
+      type: 'REPORT',
+      key: `report:${rep.id}`,
+      userIds: S.reportTargets(m).filter((id) => id !== u.id),
+      title: 'メッセージの通報がありました',
+      body: '',
+      link: `/admin/reports/${rep.id}`,
+      noSave: true,
     })
     S.save()
     return {}
@@ -456,6 +486,7 @@
     db().messages.push(m)
     c.last_message_at = now
     memberRow(c, sender.id).last_read_message_id = m.id
+    notifyMessage(c, sender, notifyTargets(c, sender).notified)
     S.save()
     return m
   }
@@ -482,7 +513,7 @@
     MODE_LABELS,
     unreadCount,
     totalUnread,
-    markRead,
+    markTalkRead,
     myConversations,
     titleOf,
     messageLine,

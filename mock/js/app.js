@@ -120,6 +120,8 @@
         html = notFound(ctx)
         title = 'ページが見つかりません'
       } else {
+        // 予定・連絡・質問・トークなどを開いたら、その画面についての通知も既読にする（ベルの数より先に）
+        if (user) S.readNotificationsAt(user, path)
         html = found.public ? body : UI.shell(ctx, found, body)
         title = found.title
         shown = true
@@ -212,11 +214,14 @@
     UI.toast('デモのデータを最初に戻しました')
     render()
   })
-  action('logout', () => {
+  action('logout', () => logout())
+  /** ログアウト：先にこの端末の Web Push の登録を消す（notification.md 5.6） */
+  function logout() {
+    S.disablePush()
     S.setSession(null)
     document.getElementById('demo').classList.remove('open')
     go('#/login')
-  })
+  }
   action('back', () => {
     if (history.length > 1) history.back()
     else go('#/')
@@ -288,17 +293,6 @@
     go(back && back !== '#/login' ? back : homeHash(u))
   }
 
-  route('/password/forgot', {
-    title: 'パスワードの再設定',
-    public: true,
-    render: () => `
-      <div class="login">
-        <h1 class="login-title">パスワードの再設定</h1>
-        <div class="notice">この画面（SCR-03）は、6 つ目の PR（設定・通知）で作ります。</div>
-        <p><a href="#/login">ログインへ戻る</a></p>
-      </div>`,
-  })
-
   // ---- イベントの結び付け ----
   document.addEventListener('click', (e) => {
     const el = e.target.closest('[data-action]')
@@ -330,7 +324,7 @@
   })
   window.addEventListener('hashchange', render)
 
-  root.App = { route, action, go, render, setQuery, homeHash }
+  root.App = { route, action, go, render, setQuery, homeHash, logout }
 
   // すべてのスクリプトを読み込んでから最初の画面を出す
   window.addEventListener('DOMContentLoaded', () => {
