@@ -22,7 +22,7 @@
             `<section class="section">${g.title ? `<h2 class="section-title">${esc(g.title)}</h2>` : ''}<div class="menu-list">${g.items
               .map(
                 ([href, icon, label]) =>
-                  `<a class="menu-item" href="${href}"><span>${icon}</span>${esc(label)}${href === '#/qa' ? UI.qaCount(ctx.user) : ''}<span class="chev">›</span></a>`,
+                  `<a class="menu-item" href="${href}"><span>${icon}</span><span class="menu-label">${UI.wrapLabel(label)}</span>${href === '#/qa' ? UI.qaCount(ctx.user) : ''}<span class="chev">›</span></a>`,
               )
               .join('')}</div></section>`,
         )

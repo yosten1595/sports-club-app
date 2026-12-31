@@ -708,8 +708,12 @@ select {
     color: var(--muted);
   }
   .side-item {
-    display: block;
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
     padding: 10px 12px;
+    font-size: 0.9375rem;
+    line-height: 1.4;
     border-radius: 8px;
     color: var(--text);
   }
@@ -1468,7 +1472,9 @@ select {
 .side-item .tab-count {
   position: static;
   display: inline-block;
+  flex: none;
   margin-left: 6px;
+  align-self: center;
 }
 .badge-action {
   background: #fff;
@@ -2688,4 +2694,32 @@ button.user-main:hover {
 .form-inline .btn-sub {
   flex: none;
   white-space: nowrap;
+}
+
+/* メニューの名前：アイコンの右にそろえ、「・」の後ろでだけ折り返す（UI.wrapLabel） */
+.nowrap {
+  white-space: nowrap;
+}
+.side-icon {
+  flex: none;
+  width: 1.4em;
+  text-align: center;
+}
+.side-label {
+  flex: 1;
+  min-width: 0;
+}
+.menu-label {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.4;
+}
+.menu-item > span:first-child {
+  flex: none;
+  width: 1.6em;
+  text-align: center;
+}
+.menu-item .tab-count {
+  position: static;
+  flex: none;
 }

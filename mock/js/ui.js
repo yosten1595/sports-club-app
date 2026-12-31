@@ -105,6 +105,16 @@
     return targets.some((t) => (t === '/' ? path === '/' : path === t || path.startsWith(`${t}/`)))
   }
 
+  /**
+   * メニューの名前を「・」の後ろでだけ折り返す（「質問・問い合わせ・」｜「Q&A」）。
+   * 日本語はどこでも折り返せるため、狭いと「問い合わ｜せ」のように切れて読みにくい
+   */
+  const wrapLabel = (label) =>
+    String(label)
+      .split(/(?<=・)/)
+      .map((part) => `<span class="nowrap">${esc(part)}</span>`)
+      .join('<wbr>')
+
   /** 受付の未回答の数の印（答える側だけ。0 なら出さない） */
   function qaCount(u) {
     const n = S.waitingCounts(u).total
@@ -153,7 +163,7 @@
           g.items
             .map(
               ([href, icon, label]) =>
-                `<a class="side-item ${ctx.path === href.slice(1) ? 'active' : ''}" href="${href}">${icon} ${esc(label)}${href === '#/qa' ? qaCount(u) : ''}</a>`,
+                `<a class="side-item ${ctx.path === href.slice(1) ? 'active' : ''}" href="${href}"><span class="side-icon">${icon}</span><span class="side-label">${wrapLabel(label)}</span>${href === '#/qa' ? qaCount(u) : ''}</a>`,
             )
             .join(''),
       )
@@ -166,7 +176,7 @@
             .filter((t) => t.label !== 'その他' && t.label !== '管理')
             .map(
               (t) =>
-                `<a class="side-item ${isActiveTab(t, ctx.path) ? 'active' : ''}" href="${t.href}">${t.icon} ${esc(t.label)}${count(t)}</a>`,
+                `<a class="side-item ${isActiveTab(t, ctx.path) ? 'active' : ''}" href="${t.href}"><span class="side-icon">${t.icon}</span><span class="side-label">${wrapLabel(t.label)}</span>${count(t)}</a>`,
             )
             .join('')}
           ${S.isChild(u) ? '' : sideMore}
@@ -485,6 +495,7 @@
     attendanceBlock,
     announcementCard,
     toast,
+    wrapLabel,
     CLUB_COLOR,
   }
 })(window)
