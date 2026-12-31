@@ -32,16 +32,11 @@
   const office = (u) => S.isOffice(u)
 
   const PR = {
-    6: '6 つ目の PR（事務局の管理・送れなかった通知）',
+    6: '6 つ目の 3 回目の PR（トークの管理・送れなかった通知）',
   }
 
   // [URL, 画面ID, 画面名, PR, 見られる人, 戻るボタン, 範囲の切り替え]
   const LATER = [
-    ['/admin/departments', 'SCR-51', 'クラブと部門の管理', 6, office, true],
-    ['/admin/users', 'SCR-52', 'ユーザーの一覧', 6, office, true],
-    ['/admin/users/:id', 'SCR-53', 'ユーザーの詳細', 6, office, true],
-    ['/admin/invitations', 'SCR-54', '招待の一覧', 6, office, true],
-    ['/admin/role-logs', 'SCR-55', '権限変更の記録', 6, office, true],
     ['/admin/groups', 'SCR-56', 'グループの管理', 6, office, true],
     ['/admin/reports', 'SCR-57', '通報の一覧', 6, office, true],
     ['/admin/reports/:id', 'SCR-58', '通報の詳細', 6, office, true],
