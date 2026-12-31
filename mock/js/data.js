@@ -2,7 +2,7 @@
  * ダミーデータ（DB の代わり）
  * テーブルの形は docs/04_er_diagram.md に合わせている（列は、画面に要るものだけ）。
  *   club_settings / departments / users / memberships / guardian_students
- *   places / place_statuses / events / attendances
+ *   places / place_images / place_statuses / place_status_logs / place_notes / events / attendances
  *   announcements / announcement_recipients
  * 日時は「作った日」からの相対で作る。日がたったら store.js が日付をずらす。
  * 乱数は決まった種から作るので、何度作っても同じデータになる。
@@ -157,7 +157,10 @@
       memberships: [],
       guardian_students: [],
       places: [],
+      place_images: [],
       place_statuses: [],
+      place_status_logs: [],
+      place_notes: [],
       events: [],
       attendances: [],
       announcements: [],
@@ -343,17 +346,93 @@
     places.forEach(([name, alias, address], i) =>
       db.places.push({ id: i + 1, name, alias, address, note: null, retired_at: null }),
     )
-    db.place_statuses.push({
-      id: 1,
-      place_id: 5,
-      stage: 'UNAVAILABLE',
-      body: '照明の故障で、夜は使えません',
-      starts_on: dateOnly(addDays(today, -2)),
-      ends_on: dateOnly(addDays(today, 10)),
-      created_by: coaches[2][0].id,
-      created_at: ago(2 * DAY),
-      resolved_at: null,
+    db.places[0].note = '正門は 17 時に閉まるので、西門から入ってください。駐車場はありません'
+    db.places[1].note = '入口は北側。駐車場は 30 台（土日は混みます）'
+    db.places[2].note = 'スパイクは 9mm まで'
+    // 施設の写真（プロトタイプでは見本の画像を出す）
+    let placeImageId = 1
+    for (const [placeId, count] of [
+      [1, 2],
+      [2, 3],
+      [3, 1],
+      [5, 1],
+    ]) {
+      for (let i = 0; i < count; i++) {
+        db.place_images.push({
+          id: placeImageId++,
+          place_id: placeId,
+          sort_order: i,
+          label: ['入口', '駐車場', '外観'][i],
+        })
+      }
+    }
+    // 施設の状況：[施設, 段階, 内容, いつから(日), いつまで(日), 入れた人, 何日前, 解決した?]
+    const statusPlan = [
+      [5, 'UNAVAILABLE', '照明の故障で、夜は使えません', -2, 10, coaches[2][0], 2, false],
+      [1, 'CAUTION', '南側のゴールのネットが破れている', -5, null, coach, 5, false],
+      [2, 'UNAVAILABLE', '改修工事のため使えません', 10, 40, office1, 7, false],
+      [4, 'CAUTION', '雨の後は南側が水たまりになる', -20, -1, coaches[1][1], 20, false],
+      [3, 'UNAVAILABLE', 'トラックの補修工事', -30, -15, coaches[3][0], 31, true],
+    ]
+    statusPlan.forEach(([placeId, stage, body, from, to, by, daysAgo, resolved], i) => {
+      const st = {
+        id: i + 1,
+        place_id: placeId,
+        stage,
+        body,
+        starts_on: from == null ? null : dateOnly(addDays(today, from)),
+        ends_on: to == null ? null : dateOnly(addDays(today, to)),
+        created_by: by.id,
+        created_at: ago(daysAgo * DAY),
+        updated_at: ago(daysAgo * DAY),
+        resolved_at: resolved ? ago((daysAgo - 16) * DAY) : null,
+        resolved_by: resolved ? by.id : null,
+      }
+      db.place_statuses.push(st)
+      db.place_status_logs.push({
+        id: db.place_status_logs.length + 1,
+        status_id: st.id,
+        action: 'CREATE',
+        stage,
+        body,
+        starts_on: st.starts_on,
+        ends_on: st.ends_on,
+        actor_id: by.id,
+        created_at: st.created_at,
+      })
+      if (resolved) {
+        db.place_status_logs.push({
+          id: db.place_status_logs.length + 1,
+          status_id: st.id,
+          action: 'RESOLVE',
+          stage,
+          body,
+          starts_on: st.starts_on,
+          ends_on: st.ends_on,
+          actor_id: by.id,
+          created_at: st.resolved_at,
+        })
+      }
     })
+    // 情報共有の書き込み
+    const notes = [
+      [1, coaches[1][1], '雨の次の日は、グラウンドの西側がぬかるみます', 3],
+      [1, coach, 'ボールの倉庫の鍵は、事務室で借ります', 9],
+      [2, office2, '駐車場は 8 時半まで開きません', 12],
+      [3, coaches[3][0], '更衣室は 2 階です。貴重品はロッカーへ', 6],
+    ]
+    notes.forEach(([placeId, by, body, daysAgo], i) =>
+      db.place_notes.push({
+        id: i + 1,
+        place_id: placeId,
+        created_by: by.id,
+        body,
+        created_at: ago(daysAgo * DAY),
+        edited_at: null,
+        deleted_at: null,
+        deleted_by: null,
+      }),
+    )
 
     // ---- 予定 ----
     // [部門, 曜日(0=日), 開始時, 開始分, 終了時, 終了分, 題名, 通常の場所, 雨天の場所]

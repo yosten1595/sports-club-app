@@ -226,6 +226,10 @@
           .filter(
             (e) => new Date(e.starts_at) >= today && new Date(e.starts_at) < addDays(today, 7),
           )
+          // 予定の日が状況の期間に重なるものだけ（dashboard.md 5.6）
+          .filter((e) =>
+            S.statusesForEvent(s.place_id, e.starts_at, e.ends_at).some((x) => x.id === s.id),
+          )
           .sort((a, b) => new Date(a.starts_at) - new Date(b.starts_at))
         return { s, evs }
       })
