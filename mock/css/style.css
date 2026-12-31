@@ -708,8 +708,12 @@ select {
     color: var(--muted);
   }
   .side-item {
-    display: block;
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
     padding: 10px 12px;
+    font-size: 0.9375rem;
+    line-height: 1.4;
     border-radius: 8px;
     color: var(--text);
   }
@@ -1468,7 +1472,9 @@ select {
 .side-item .tab-count {
   position: static;
   display: inline-block;
+  flex: none;
   margin-left: 6px;
+  align-self: center;
 }
 .badge-action {
   background: #fff;
@@ -2519,4 +2525,201 @@ button.user-main:hover {
 }
 .unread-dot {
   color: var(--primary);
+}
+
+/* 会員の管理（SCR-51〜55）・招待からの登録（SCR-02） */
+.badge-gray {
+  background: #868e96;
+}
+.badge-green {
+  background: var(--present);
+}
+.badge-blue {
+  background: var(--primary);
+}
+.badge-orange {
+  background: #e8590c;
+}
+.warn-text {
+  color: #a35200;
+  font-weight: 700;
+}
+.section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.section-head .section-title {
+  margin: 0;
+}
+.sub-title {
+  margin: 14px 0 4px;
+  font-size: 0.9375rem;
+  color: var(--muted);
+}
+.dept-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+.dept-row-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.dept-row .btn-row {
+  margin: 0;
+}
+.mem-row {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  border-bottom: 1px solid var(--line);
+}
+.mem-row:last-of-type {
+  border-bottom: none;
+}
+.mem-row .btn-sub[disabled],
+.dept-row .btn-sub[disabled],
+.danger-zone .btn-sub[disabled] {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.adm-user-row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.user-filter input[type='search'],
+.form-inline input[type='search'] {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: 1rem;
+}
+.filter-selects {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0;
+}
+.filter-selects select {
+  flex: 1 1 140px;
+  min-height: 44px;
+  font-size: 0.9375rem;
+}
+.form-inline {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.filter-now {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.inv-email {
+  overflow-wrap: anywhere;
+}
+.inv-row .btn-row {
+  margin-bottom: 0;
+}
+.demo-link-btn {
+  border-style: dashed;
+}
+.log-row {
+  padding: 10px 12px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  margin-bottom: 6px;
+}
+.log-when {
+  font-size: 0.8125rem;
+  color: var(--muted);
+}
+.log-main {
+  margin: 2px 0;
+}
+.plain-list {
+  margin: 0 0 12px;
+  padding-left: 1.2em;
+}
+.plain-list li {
+  margin-bottom: 4px;
+}
+.kid-choice {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+.picker .pick-list {
+  display: flex;
+  flex-direction: column;
+  margin-top: 4px;
+}
+.pick-item {
+  text-align: left;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: none;
+  border-bottom: 1px solid var(--line);
+  background: #fff;
+  font-size: 0.9375rem;
+  cursor: pointer;
+}
+.pick-item:hover {
+  background: #e7f5ff;
+}
+.chosen {
+  margin-top: 6px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #e7f5ff;
+}
+.dialog [type='submit'][disabled] {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.form-inline .btn-sub {
+  flex: none;
+  white-space: nowrap;
+}
+
+/* メニューの名前：アイコンの右にそろえ、「・」の後ろでだけ折り返す（UI.wrapLabel） */
+.nowrap {
+  white-space: nowrap;
+}
+.side-icon {
+  flex: none;
+  width: 1.4em;
+  text-align: center;
+}
+.side-label {
+  flex: 1;
+  min-width: 0;
+}
+.menu-label {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.4;
+}
+.menu-item > span:first-child {
+  flex: none;
+  width: 1.6em;
+  text-align: center;
+}
+.menu-item .tab-count {
+  position: static;
+  flex: none;
 }

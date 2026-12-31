@@ -6,7 +6,7 @@
  *   announcements / announcement_recipients / announcement_images
  *   questions / question_posts / question_post_mentions / question_images / faqs
  *   conversations / conversation_members / messages / message_images / favorites / reports
- *   notification_settings / notifications / push_subscriptions / password_resets / role_change_logs
+ *   notification_settings / notifications / push_subscriptions / password_resets / role_change_logs / invitations
  * 日時は「作った日」からの相対で作る。日がたったら store.js が日付をずらす。
  * 乱数は決まった種から作るので、何度作っても同じデータになる。
  */
@@ -185,6 +185,7 @@
       push_subscriptions: [],
       password_resets: [],
       role_change_logs: [],
+      invitations: [], // 招待・閉鎖した部門・権限変更の記録のダミーは store-admin.js が足す
     }
 
     // ---- ユーザー・所属 ----

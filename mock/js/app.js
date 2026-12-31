@@ -6,7 +6,8 @@
  *   render  … (ctx) => HTML。ctx = { user, params, query, scope, now, path }
  *   scope   … ヘッダーに範囲の切り替えを出すか
  *   back    … ヘッダーに「←」を出すか
- *   public  … ログインしなくても開けるか
+ *   public  … ログインしなくても開けるか（ログイン中に開くとホームへ移す）
+ *   anyone  … public の画面を、ログイン中でもそのまま開く（招待からの登録）
  * ボタンの動きは data-action="名前" と App.action(名前, (el, e) => …) で結び付ける。
  */
 ;(function (root) {
@@ -102,7 +103,8 @@
       sessionStorage.setItem('sports-club-mock-return', location.hash)
       return go('#/login')
     }
-    if (user && found && found.public) return go(homeHash(user))
+    // ログイン中に開くとホームへ。招待からの登録（anyone）は、ログイン中の人に案内を出すので移さない
+    if (user && found && found.public && !found.anyone) return go(homeHash(user))
     // 事務局が / を開くと全体の状況（dashboard.md 5.7）
     if (user && path === '/' && S.isOffice(user)) return go('#/admin')
     // 事務局以外が /home を開くと / と同じ

@@ -41,6 +41,8 @@
     <label class="field">新しいパスワード<span class="pw"><input name="password" type="password" autocomplete="new-password"><button type="button" class="icon-btn" data-action="toggle-pw" aria-label="パスワードを表示">👁</button></span>${err('password')}</label>
     <label class="field">新しいパスワード（確認）<input name="confirm" type="password" autocomplete="new-password">${err('confirm')}</label>
     ${PW_NOTE}`
+  // 管理の画面（admin.js）・招待からの登録でも使う
+  root.Forms = { showErrors, err, nameFields, nameValues, passwordFields }
 
   // ---- SCR-03 パスワードの再設定 ----
   App.route('/password/forgot', {
