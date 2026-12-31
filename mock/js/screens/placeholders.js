@@ -31,20 +31,14 @@
 
   const all = () => true
   const office = (u) => S.isOffice(u)
-  const talkUser = (u) => S.isOffice(u) || S.hasRole(u, 'COACH') || S.hasRole(u, 'GUARDIAN')
   const notChild = (u) => !S.isChild(u)
 
   const PR = {
-    5: '5 つ目の PR（トーク）',
     6: '6 つ目の PR（事務局の管理・設定・通知）',
   }
 
   // [URL, 画面ID, 画面名, PR, 見られる人, 戻るボタン, 範囲の切り替え]
   const LATER = [
-    ['/talk', 'SCR-30', 'トーク', 5, talkUser],
-    ['/talk/search', 'SCR-32', 'ユーザーを探す', 5, talkUser, true],
-    ['/talk/favorites', 'SCR-33', 'お気に入り', 5, talkUser, true],
-    ['/talk/:id', 'SCR-31', 'トーク', 5, talkUser, true],
     ['/settings', 'SCR-40', '設定', 6, all, true],
     ['/settings/children', 'SCR-41', '子どものアカウント', 6, notChild, true],
     ['/notifications', 'SCR-42', '通知の一覧', 6, all, true],

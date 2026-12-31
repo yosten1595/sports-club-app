@@ -172,6 +172,13 @@
       question_post_mentions: [],
       question_images: [],
       faqs: [],
+      conversations: [],
+      conversation_members: [],
+      messages: [],
+      message_images: [],
+      favorites: [],
+      reports: [],
+      notification_settings: [],
     }
 
     // ---- ユーザー・所属 ----
@@ -337,8 +344,10 @@
     })
     const rin = addUser({ family: ['高橋', 'たかはし'], given: ['凛', 'りん'], login_id: 'rin01' })
     linkChild(member, rin, null)
+    const memberAdults = []
     for (let i = 0; i < 9; i++) {
       const adult = addUser({ family: nextFamily(), given: pick(ADULT_GIVEN) })
+      memberAdults.push(adult)
       if (i < 2) {
         const kid = addUser({
           family: [adult.family_name, adult.family_name_kana],
@@ -1128,6 +1137,393 @@
       '動きやすい長袖と、上着を持ってきてください。手袋もあると便利です。',
       coaches[3][1],
     )
+
+    // ---- トーク（message.md） ----
+    // timeline は古い順に並べる。メッセージの ID は増える順なので、入った時点の最後の ID で見える範囲を分けられる
+    const H = 60
+    const D = 24 * 60
+    let conversationId = 1
+    let messageId = 1
+    /**
+     * o: { type, name, createdBy, timeline, unread: { [userId]: 残す未読の数 }, modes: { [userId]: 知らせ方 } }
+     * timeline の要素：
+     *   { create: 作った人, members: [...], at }  … グループを作る（GROUP_CREATED。最初のメンバーは全部見える）
+     *   { add: [...], by, at }                     … 追加（入った時点の最後の ID から見える。MEMBER_ADDED）
+     *   { remove: 人, by, at }                     … 外す（MEMBER_REMOVED）
+     *   { from: 人, text, at, photos, retracted, hidden } … ふつうのメッセージ（retracted・hidden は何分前）
+     * at は何分前
+     */
+    function addTalk(o) {
+      const c = {
+        id: conversationId++,
+        type: o.type,
+        name: o.name || null,
+        direct_key: null,
+        created_by: null,
+        created_at: null,
+        last_message_at: null,
+        deleted_at: null,
+      }
+      db.conversations.push(c)
+      const rows = new Map()
+      const lastId = () => {
+        const list = db.messages.filter((m) => m.conversation_id === c.id)
+        return list.length ? list[list.length - 1].id : 0
+      }
+      const join = (person, at, after) => {
+        const r = {
+          conversation_id: c.id,
+          user_id: person.id,
+          joined_at: ago(at * MIN),
+          joined_after_message_id: after,
+          last_read_message_id: null,
+          left_at: null,
+          notify_mode: null,
+        }
+        db.conversation_members.push(r)
+        rows.set(person.id, r)
+      }
+      const push = (sender, kind, body, at, opt = {}) => {
+        const m = {
+          id: messageId++,
+          conversation_id: c.id,
+          sender_id: sender.id,
+          kind,
+          body,
+          created_at: ago(at * MIN),
+          retracted_at: opt.retracted != null ? ago(opt.retracted * MIN) : null,
+          hidden_at: opt.hidden != null ? ago(opt.hidden * MIN) : null,
+        }
+        db.messages.push(m)
+        ;(opt.photos || []).forEach((label, i) =>
+          db.message_images.push({
+            id: db.message_images.length + 1,
+            message_id: m.id,
+            label,
+            sort_order: i,
+          }),
+        )
+        c.last_message_at = m.created_at
+        return m
+      }
+      if (o.type === 'DIRECT') {
+        const [a, b] = o.people
+        c.direct_key = `${Math.min(a.id, b.id)}_${Math.max(a.id, b.id)}`
+        c.created_by = a.id
+        const opened = (o.openedAt ?? o.timeline[0].at) + 1
+        c.created_at = ago(opened * MIN)
+        c.last_message_at = c.created_at
+        join(a, opened, 0)
+        join(b, opened, 0)
+      }
+      const made = {}
+      for (const t of o.timeline) {
+        if (t.create) {
+          c.created_by = t.create.id
+          c.created_at = ago(t.at * MIN)
+          for (const p of t.members) join(p, t.at, 0)
+          push(t.create, 'GROUP_CREATED', `${t.create.name}さんがグループを作りました`, t.at)
+        } else if (t.add) {
+          const after = lastId()
+          for (const p of t.add) join(p, t.at, after)
+          const names = t.add.map((p) => `${p.name}さん`)
+          const text =
+            names.length > 3
+              ? `${names.slice(0, 2).join('、')} ほか ${names.length - 2} 人がグループに入りました`
+              : `${names.join('、')}がグループに入りました`
+          push(t.by, 'MEMBER_ADDED', text, t.at)
+        } else if (t.remove) {
+          rows.get(t.remove.id).left_at = ago(t.at * MIN)
+          push(t.by, 'MEMBER_REMOVED', `${t.remove.name}さんがグループから外れました`, t.at)
+        } else {
+          const m = push(t.from, 'USER', t.text, t.at, t)
+          if (t.key) made[t.key] = m
+        }
+      }
+      // 既読の位置：最後まで読んだことにし、unread の数だけ、ほかの人のメッセージを未読に残す
+      for (const [userId, r] of rows) {
+        if (r.left_at) continue
+        const after = c.type === 'GROUP' ? r.joined_after_message_id : 0
+        const mine = db.messages.filter((m) => m.conversation_id === c.id && m.id > after)
+        const others = mine.filter(
+          (m) => m.kind === 'USER' && m.sender_id !== userId && !m.retracted_at && !m.hidden_at,
+        )
+        const k = (o.unread || {})[userId] || 0
+        r.last_read_message_id = k
+          ? others[others.length - k].id - 1
+          : mine.length
+            ? mine[mine.length - 1].id
+            : null
+        if (o.modes && o.modes[userId]) r.notify_mode = o.modes[userId]
+      }
+      return { c, made }
+    }
+
+    const [, s1, s2, s3] = c1 // サッカーの指導者（c1[0] は山田さん）
+    const t1 = coaches[3]
+    const b1 = coaches[2]
+    // サッカー指導者会：写真・取り消し・山田さんの 24 時間以内のメッセージ（取り消せる）・未読 3
+    addTalk({
+      type: 'GROUP',
+      name: 'サッカー指導者会',
+      timeline: [
+        { create: office1, members: [office1, coach, s1, s2, s3], at: 60 * D },
+        { from: s1, text: '今年度もよろしくお願いします。', at: 60 * D - 10 },
+        {
+          from: coach,
+          text: 'よろしくお願いします。練習の割り振りは来週決めましょう。',
+          at: 60 * D - 30,
+        },
+        {
+          from: s2,
+          text: 'グラウンドの南側のゴール、ネットが破れていました。気をつけてください。',
+          at: 2 * D,
+          photos: ['ゴールのネット'],
+        },
+        { from: coach, text: '施設の状況に入れておきました。', at: 2 * D - 30 },
+        { from: office1, text: '業者に連絡しました。来週の火曜に直します。', at: D + 3 * H },
+        { from: s3, text: '（間違えて送ったメッセージ）', at: 5 * H, retracted: 5 * H - 2 },
+        { from: coach, text: '明日の練習試合、集合は 8:30 でお願いします。', at: 2 * H },
+        { from: s1, text: '了解です。ビブスは私が持っていきます。', at: 40 },
+        { from: s3, text: '審判の担当はどうしますか？', at: 12 },
+        { from: s1, text: '', at: 5, photos: ['対戦表'] },
+      ],
+      unread: { [coach.id]: 3, [office1.id]: 3 },
+    })
+
+    // 保護者会役員：佐藤さん（parent）は 6 日前に入った。入る前のやり取りは見えない。通知はオフ（🔕）
+    const officers = [soccerG[0], basketG[0], trackG[0]]
+    const officerTalk = addTalk({
+      type: 'GROUP',
+      name: '保護者会役員',
+      timeline: [
+        { create: office2, members: [office2, ...officers], at: 90 * D },
+        {
+          from: soccerG[0],
+          text: '前の役員会からの申し送りです。会計は 3 月に締めます。',
+          at: 80 * D,
+        },
+        { from: basketG[0], text: '来年度の役員、どなたか心当たりはありますか？', at: 30 * D },
+        { from: trackG[0], text: '佐藤さんにお願いしてはどうでしょう。', at: 29 * D },
+        { add: [parent], by: office2, at: 6 * D },
+        {
+          from: office2,
+          text: '佐藤さん、よろしくお願いします。今年度の会計をお願いします。',
+          at: 6 * D - 5,
+        },
+        { from: parent, text: 'よろしくお願いします。', at: 6 * D - 30 },
+        {
+          from: basketG[0],
+          text: '当番を守らない家は、名前を書いて全員に知らせましょう。',
+          at: 3 * D,
+          hidden: 2 * D,
+          key: 'hidden',
+        },
+        {
+          from: soccerG[0],
+          text: '役員をやらない家の子は、試合に出さなくていいと思います。',
+          at: 2 * D,
+          key: 'reported',
+        },
+        { from: trackG[0], text: 'クリスマス会の買い出しは 23 日にします。', at: 2 * D - 60 },
+        { from: basketG[0], text: '次の役員会は 1 月 10 日 19 時からです。', at: 3 * H },
+        { from: soccerG[0], text: '参加します。', at: 2 * H },
+        { from: trackG[0], text: '少し遅れます。', at: H },
+      ],
+      unread: { [parent.id]: 3, [office2.id]: 2 },
+      modes: { [parent.id]: 'OFF' },
+    })
+    // 通報：非表示のメッセージは陸上の役員が通報し、事務局が非表示にした。もう 1 つは佐藤さんが通報した（「通報しました」の印）
+    db.reports.push(
+      {
+        id: 1,
+        message_id: officerTalk.made.hidden.id,
+        reporter_id: trackG[0].id,
+        reason: 'HARASSMENT',
+        comment: 'ほかの家庭を責める内容です',
+        status: 'RESOLVED',
+        context_from_message_id: 0,
+        created_at: ago(3 * D - 20),
+      },
+      {
+        id: 2,
+        message_id: officerTalk.made.reported.id,
+        reporter_id: parent.id,
+        reason: 'OTHER',
+        comment: '子どもを試合に出さないという話は困ります',
+        status: 'OPEN',
+        context_from_message_id: db.conversation_members.find(
+          (r) => r.conversation_id === officerTalk.c.id && r.user_id === parent.id,
+        ).joined_after_message_id,
+        created_at: ago(2 * D - 10),
+      },
+    )
+
+    // 事務局どうし
+    addTalk({
+      type: 'GROUP',
+      name: '事務局',
+      timeline: [
+        { create: office1, members: [office1, office2], at: 120 * D },
+        { from: office2, text: '年会費の口座振替のデータを銀行に出しました。', at: 5 * D },
+        { from: office1, text: 'ありがとうございます。', at: 5 * D - 30 },
+        { from: office2, text: '中央市民体育館の改修の連絡、来週に送りましょう。', at: D },
+      ],
+    })
+
+    // 陸上 冬合宿の係：メッセージが多い（最初は新しい 30 件だけ。上の「前のメッセージを読む」で続き）。山田さんは「開くまで 1 件」
+    const campLines = [
+      [t1[0], '冬合宿の係のグループです。よろしくお願いします。'],
+      [trackG[0], 'よろしくお願いします。'],
+      [coach, 'よろしくお願いします。翔太の父です。'],
+      [t1[1], '宿は去年と同じところを押さえました。'],
+      [trackG[1], '部屋割りは学年ごとでよいですか？'],
+      [t1[0], 'はい、学年ごとでお願いします。'],
+      [office1, '保険の申し込みは事務局でまとめます。'],
+      [trackG[0], '助かります。'],
+      [coach, 'バスの台数は何台ですか？'],
+      [t1[1], '中型を 1 台です。'],
+      [trackG[1], '食事のアレルギーの確認表を作りました。'],
+      [t1[0], 'ありがとうございます。連絡で配りましょう。'],
+      [coach, '確認表は、締め切りを 1 週間前にしてはどうでしょう。'],
+      [t1[0], 'そうしましょう。'],
+      [trackG[0], 'しおりの下書きができました。'],
+      [t1[1], '持ち物に、手袋とカイロを足してください。'],
+      [trackG[0], '足しました。'],
+      [office1, '保険の申し込みが終わりました。'],
+      [coach, '集合場所は競技場の正門でよいですか？'],
+      [t1[0], 'はい、正門に 7:30 集合です。'],
+      [trackG[1], '雨のときの練習場所はどうしますか？'],
+      [t1[1], '宿の体育館を借りられます。'],
+      [trackG[0], '保護者の付き添いは何人要りますか？'],
+      [t1[0], '2 人お願いしたいです。'],
+      [coach, '私が 1 人目で行けます。'],
+      [trackG[1], 'もう 1 人は私が行きます。'],
+      [t1[0], 'ありがとうございます。決まりですね。'],
+      [office1, '付き添いの方の保険も入れておきます。'],
+      [trackG[0], 'しおりを印刷しました。'],
+      [t1[1], '当日の救急箱は私が持っていきます。'],
+      [coach, '行きのバスで配る飲み物を買っておきます。'],
+      [t1[0], 'お願いします。'],
+      [trackG[1], '出欠の締め切りは明日までです。'],
+      [t1[0], 'まだの方は、出欠の欄でお願いします。'],
+    ]
+    // n 日前の hh:mm が何分前か（夜中の時刻にならないように、夕方から夜に並べる）
+    const clockAgo = (n, hh, mm) =>
+      Math.round((now - new Date(at(addDays(today, -n), hh, mm))) / MIN)
+    const campAt = (i) => clockAgo(19 - Math.floor(i / 2), 19 + (i % 2), 10 * (i % 5))
+    addTalk({
+      type: 'GROUP',
+      name: '陸上 冬合宿の係',
+      timeline: [
+        {
+          create: office1,
+          members: [office1, t1[0], t1[1], coach, trackG[0], trackG[1]],
+          at: clockAgo(20, 18, 0),
+        },
+        ...campLines.slice(0, 6).map(([from, text], i) => ({ from, text, at: campAt(i) })),
+        // 一度入れた人を外した（お知らせが残る）
+        ...(trackG[2]
+          ? [
+              { add: [trackG[2]], by: office1, at: clockAgo(17, 20, 40) },
+              { remove: trackG[2], by: office1, at: clockAgo(17, 20, 45) },
+            ]
+          : []),
+        ...campLines.slice(6).map(([from, text], i) => ({
+          from,
+          text,
+          at: campAt(i + 6),
+        })),
+      ],
+      unread: { [coach.id]: 2 },
+      modes: { [coach.id]: 'UNTIL_OPEN' },
+    })
+
+    // 個別メッセージ：佐藤さん（保護者）⇔ 山田さん（指導者）。写真・佐藤さんの 30 分前のメッセージ（取り消せる）・佐藤さんに未読 1
+    addTalk({
+      type: 'DIRECT',
+      people: [parent, coach],
+      timeline: [
+        { from: parent, text: '山田コーチ、来週の土曜は法事のため、さくらは休みます。', at: 3 * D },
+        {
+          from: coach,
+          text: '分かりました。出欠の欄で「欠席」にしておいてください。',
+          at: 3 * D - 20,
+        },
+        {
+          from: coach,
+          text: 'グラウンドに水筒の忘れ物がありました。さくらさんのものでしょうか？',
+          at: 50,
+          photos: ['水筒'],
+        },
+        { from: parent, text: 'そうです！すみません、明日取りに行きます。', at: 30 },
+        { from: coach, text: '練習のときに渡しますね。', at: 10 },
+      ],
+      unread: { [parent.id]: 1 },
+    })
+    // 佐藤さん ⇔ バスケの指導者
+    addTalk({
+      type: 'DIRECT',
+      people: [parent, b1[0]],
+      timeline: [
+        { from: parent, text: '大和の膝の具合ですが、今週は見学にさせてください。', at: 2 * D },
+        { from: b1[0], text: '承知しました。無理をしないようにしましょう。', at: 2 * D - 45 },
+      ],
+    })
+    // 佐藤さん ⇔ クラブをやめた人：前のやり取りは読めるが、送れない（名前は「（退会した人）」）
+    addTalk({
+      type: 'DIRECT',
+      people: [parent, leftUser],
+      timeline: [
+        { from: leftUser, text: '来月の当番、代わってもらえますか？', at: 12 * D },
+        { from: parent, text: 'いいですよ。第 2 土曜ですね。', at: 12 * D - 60 },
+        { from: leftUser, text: 'ありがとうございます！', at: 12 * D - 70 },
+      ],
+    })
+    // 山田さん ⇔ 部門の所属がなくなった人（今は部門なしの会員）：読めるが、送れない
+    addTalk({
+      type: 'DIRECT',
+      people: [coach, memberAdults[2]],
+      timeline: [
+        {
+          from: memberAdults[2],
+          text: '今年度で保護者の当番を終わります。お世話になりました。',
+          at: 40 * D,
+        },
+        { from: coach, text: 'こちらこそ、ありがとうございました。', at: 40 * D - 30 },
+      ],
+    })
+    // 事務局（中村さん）⇔ 山田さん：山田さんに未読 1
+    addTalk({
+      type: 'DIRECT',
+      people: [office1, coach],
+      timeline: [
+        { from: coach, text: '第二体育館の照明が切れています。', at: 2 * D + 2 * H },
+        { from: office1, text: '業者に連絡します。', at: 2 * D + H },
+        { from: office1, text: '照明の修理は 1 月 8 日に来るそうです。', at: 4 * H },
+      ],
+      unread: { [coach.id]: 1 },
+    })
+    // 山田さん ⇔ バスケの指導者
+    addTalk({
+      type: 'DIRECT',
+      people: [coach, b1[0]],
+      timeline: [
+        { from: b1[0], text: '来月の合同練習、体育館の半分を使えますか？', at: 9 * D },
+        { from: coach, text: '使えます。時間は 9 時からでどうでしょう。', at: 9 * D - 120 },
+      ],
+    })
+    // 佐藤さん ⇔ 事務局（中村さん）：開いただけで 1 通もない（トーク一覧には出さない）
+    addTalk({ type: 'DIRECT', people: [parent, office1], openedAt: D, timeline: [] })
+
+    // お気に入り（本人だけが見られる）。山田さんのお気に入りのやめた人は一覧に出さない
+    for (const [who, list] of [
+      [parent, [coach, b1[0], office1]],
+      [coach, [s1, office1, leftUser]],
+      [office1, [coach, office2]],
+    ])
+      for (const x of list)
+        db.favorites.push({ user_id: who.id, favorite_user_id: x.id, created_at: ago(10 * D) })
 
     db.demo = {
       office: office1.id,

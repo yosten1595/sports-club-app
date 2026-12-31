@@ -59,7 +59,8 @@
       { href: '#/calendar', icon: '📅', label: 'カレンダー' },
       { href: '#/announcements', icon: '📢', label: '連絡' },
     ]
-    if (S.showsScope(u)) tabs.push({ href: '#/talk', icon: '💬', label: 'トーク' }) // 部門なしの会員はトークを使わない
+    // トークは、事務局と指導者・保護者だけ（子ども・部門なしの会員は使わない。message.md 5.2）
+    if (S.canTalk(u)) tabs.push({ href: '#/talk', icon: '💬', label: 'トーク' })
     tabs.push({ href: '#/more', icon: '≡', label: 'その他' })
     return tabs
   }
@@ -112,6 +113,10 @@
       : ''
   }
 
+  /** トークの未読の合計の印（message.md 5.8。0 なら出さない） */
+  const talkCount = (n) =>
+    n ? `<span class="tab-count" aria-label="未読 ${n} 件">${n > 99 ? '99+' : n}</span>` : ''
+
   // ---- 外枠 ----
   function shell(ctx, route, body) {
     const u = ctx.user
@@ -129,6 +134,7 @@
         return `<span class="tab-count" aria-label="未読 ${unread} 件">${unread > 99 ? '99+' : unread}</span>`
       // 「その他」（事務局は「管理」）には、質問受付・問い合わせ受付の未回答の数（qa.md 5.9）
       if (t.href === '#/more') return qaCount(u)
+      if (t.href === '#/talk') return talkCount(S.totalUnread(u))
       return ''
     }
     const tabHtml = tabs
@@ -169,6 +175,7 @@
             ${back}
             <h1 class="header-title">${esc(route.title)}</h1>
             <div class="header-right">
+              ${route.actions ? route.actions(ctx) : ''}
               ${scopeSelect}
               <a class="icon-btn bell" href="#/notifications" aria-label="通知 未読 ${unread} 件">🔔${unread ? `<span class="bell-count">${unread}</span>` : ''}</a>
               ${childSettings}
@@ -308,12 +315,25 @@
 
   // ---- トースト ----
   let toastTimer = null
-  function toast(message) {
+  /** toast(文, { label, onClick })：2 つ目を渡すと「元に戻す」などのボタンを付ける（少し長く出す） */
+  function toast(message, action) {
     const el = document.getElementById('toast')
     el.textContent = message
+    el.classList.toggle('has-action', !!action)
+    if (action) {
+      const b = document.createElement('button')
+      b.type = 'button'
+      b.className = 'toast-action'
+      b.textContent = action.label
+      b.onclick = () => {
+        el.classList.remove('show')
+        action.onClick()
+      }
+      el.append(' ', b)
+    }
     el.classList.add('show')
     clearTimeout(toastTimer)
-    toastTimer = setTimeout(() => el.classList.remove('show'), 2400)
+    toastTimer = setTimeout(() => el.classList.remove('show'), action ? 5000 : 2400)
   }
 
   // ---- 写真（プロトタイプでは見本の画像） ----
@@ -456,6 +476,7 @@
     tabsFor,
     moreItemsFor,
     qaCount,
+    talkCount,
     shell,
     eventCard,
     dayLabel,
