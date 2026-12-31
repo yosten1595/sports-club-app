@@ -315,7 +315,7 @@
       }
     }
 
-    // メッセージ：未読のあるトークに、知らせ方に合わせて（「全部」は未読の数だけ、「開くまで 1 件」は 1 件、「オフ」は入れない）
+    // メッセージ：未読のあるトークに、最初の未読のメッセージの通知を 1 件（「全部」「開くまで 1 件」とも。「オフ」は入れない）
     for (const c of d.conversations.filter((x) => !x.deleted_at)) {
       for (const row of d.conversation_members.filter(
         (r) => r.conversation_id === c.id && !r.left_at,
@@ -335,18 +335,17 @@
         if (!unread.length) continue
         const mode = row.notify_mode || S.globalMode(u)
         if (mode === 'OFF') continue
-        const list = mode === 'UNTIL_OPEN' ? unread.slice(0, 1) : unread
-        for (const m of list)
-          notify({
-            ...base,
-            type: 'MESSAGE',
-            key: mode === 'UNTIL_OPEN' ? `message-unread:${c.id}:${pos}` : `message:${m.id}`,
-            userIds: [u.id],
-            title: messageTitle(c, S.user(m.sender_id)),
-            body: '',
-            link: `/talk/${c.id}`,
-            at: m.created_at,
-          })
+        const m = unread[0]
+        notify({
+          ...base,
+          type: 'MESSAGE',
+          key: `message-unread:${c.id}:${pos}`,
+          userIds: [u.id],
+          title: messageTitle(c, S.user(m.sender_id)),
+          body: '',
+          link: `/talk/${c.id}`,
+          at: m.created_at,
+        })
       }
     }
 

@@ -286,21 +286,21 @@
     c.last_message_at = now
     memberRow(c, u.id).last_read_message_id = m.id // 自分が送った分まで既読
     const targets = notifyTargets(c, u)
-    notifyMessage(c, u, m, targets.notified)
+    notifyMessage(c, u, targets.notified)
     S.save()
     return { message: m, ...targets }
   }
 
   /**
-   * ベルの一覧に入れる（本文は入れない）。「開くまで 1 件」の人は、既読の位置ごとに 1 件にまとめる。
-   * 「オフ」の人と、「開くまで 1 件」でもう通知がある人は、notifyTargets で外れている
+   * ベルの一覧に入れる（本文は入れない）。「全部」「開くまで 1 件」とも、既読の位置ごとに 1 件にまとめる
+   * （開くまで、2 通目からはベルの行を増やさない。message.md 5.7）。「全部」の人には、本番では 2 通目からも
+   * メール・Web Push の送る先だけを足して鳴らす。「オフ」の人と、「開くまで 1 件」でもう通知がある人は、notifyTargets で外れている
    */
-  function notifyMessage(c, sender, m, people) {
+  function notifyMessage(c, sender, people) {
     for (const x of people) {
-      const until = effectiveMode(x, c) === 'UNTIL_OPEN'
       S.notify({
         type: 'MESSAGE',
-        key: until ? `message-unread:${c.id}:${readPosition(x, c)}` : `message:${m.id}`,
+        key: `message-unread:${c.id}:${readPosition(x, c)}`,
         userIds: [x.id],
         title: S.messageTitle(c, sender),
         body: '',
@@ -486,7 +486,7 @@
     db().messages.push(m)
     c.last_message_at = now
     memberRow(c, sender.id).last_read_message_id = m.id
-    notifyMessage(c, sender, m, notifyTargets(c, sender).notified)
+    notifyMessage(c, sender, notifyTargets(c, sender).notified)
     S.save()
     return m
   }
