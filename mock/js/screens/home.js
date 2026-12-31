@@ -273,7 +273,7 @@
     return `<a class="dash-item ${canceled ? 'canceled' : ''} ${ended ? 'ended' : ''}" href="#/events/${e.id}">
       <span class="${canceled ? 'strike' : ''}">${time}〜 ${esc(e.title)}${nth}</span>
       ${canceled ? '<span class="badge badge-canceled">中止</span>' : ''}
-      ${rain ? `<span class="rain">☂ ${esc(p.name)}（雨天時の場所に切り替え済み）</span>` : `<span>📍 ${esc(p.name)}</span>`}
+      ${rain ? `<span class="rain">☂ ${esc(p.name)}（雨天時の場所に切り替え済み）</span><span class="muted">通常：<s>${esc(S.place(e.place_normal_id).name)}</s></span>` : `<span>📍 ${esc(p.name)}</span>`}
       ${att}
     </a>`
   }

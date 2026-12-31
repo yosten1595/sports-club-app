@@ -257,6 +257,10 @@ select {
   color: var(--rain);
   font-weight: 700;
 }
+.place-normal {
+  margin-top: 0;
+  font-size: 0.875rem;
+}
 .event-card.is-rain {
   border-left: 6px solid var(--rain);
   background: linear-gradient(90deg, var(--rain-bg), #fff 60%);

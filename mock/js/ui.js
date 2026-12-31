@@ -195,7 +195,9 @@
   function placeLine(ev) {
     const p = S.currentPlace(ev)
     if (ev.place_mode === 'RAIN' && ev.place_rain_id) {
-      return `<div class="place rain">☂ 雨天時の場所：${esc(p.name)}</div>`
+      // 雨天時の場所に切り替えても、もとの通常時の場所を取り消し線で残す（どこから変わったか分かるように）
+      const normal = S.place(ev.place_normal_id)
+      return `<div class="place rain">☂ 雨天時の場所：${esc(p.name)}</div><div class="place place-normal">通常の場所：<s>${esc(normal ? normal.name : '')}</s></div>`
     }
     return `<div class="place">📍 ${esc(p ? p.name : '')}</div>`
   }
