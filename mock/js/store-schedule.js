@@ -561,10 +561,29 @@
       .filter((u) => u && !u.deleted_at)
       .sort(byKana)
   }
-  /** 11 桁は 090-1234-5678、それ以外は区切らない（保存はハイフンなしの決まり） */
+  /**
+   * 表示用にハイフンを入れる（保存はハイフンなしの決まり）
+   * - 11 桁（携帯・050 など）：090-1234-5678
+   * - 0120・0570（フリーダイヤルなど）：0120-000-111。0800 は 11 桁で 0800-123-4567
+   * - 03・06（東京・大阪）：03-1234-5678
+   * - そのほかの 10 桁の固定電話：045-123-4567（市外局番 3 桁の形。4〜5 桁の局番の地域も、この形で出す）
+   */
   function formatPhone(p) {
     const n = String(p || '').replace(/\D/g, '')
-    return n.length === 11 ? `${n.slice(0, 3)}-${n.slice(3, 7)}-${n.slice(7)}` : n
+    const cut = (...sizes) => {
+      const parts = []
+      let i = 0
+      for (const size of sizes) {
+        parts.push(n.slice(i, i + size))
+        i += size
+      }
+      return parts.join('-')
+    }
+    if (n.length === 11) return /^0800/.test(n) ? cut(4, 3, 4) : cut(3, 4, 4)
+    if (n.length !== 10) return n
+    if (/^0(120|570)/.test(n)) return cut(4, 3, 3)
+    if (/^0[36]/.test(n)) return cut(2, 4, 4)
+    return cut(3, 3, 4)
   }
   const telHref = (p) => `tel:${String(p || '').replace(/\D/g, '')}`
 
