@@ -42,7 +42,18 @@
 
   /** 右上の 🔍・☆（ヘッダーに出す） */
   const listActions = () =>
-    `<a class="icon-btn" href="#/talk/search" aria-label="ユーザーを探す">🔍</a><a class="icon-btn" href="#/talk/favorites" aria-label="お気に入り">☆</a>`
+    '<a class="icon-btn" href="#/talk/search" aria-label="ユーザーを探す">🔍</a>'
+  /** 上のタブ：「トーク」（SCR-30）と「お気に入り」（SCR-33）を切り替える */
+  const talkTabs = (active) =>
+    `<div class="qa-tabs talk-tabs" role="tablist">${[
+      ['list', '#/talk', 'トーク'],
+      ['fav', '#/talk/favorites', 'お気に入り'],
+    ]
+      .map(
+        ([id, href, label]) =>
+          `<a role="tab" aria-selected="${id === active}" class="${id === active ? 'on' : ''}" href="${href}">${label}</a>`,
+      )
+      .join('')}</div>`
 
   // ---- ユーザー行（SCR-31 のメンバー一覧・SCR-32・SCR-33 で同じ部品。message.md 6 章） ----
   function favButton(u, x) {
@@ -69,7 +80,7 @@
     const u = ctx.user
     const list = S.myConversations(u)
     if (!list.length)
-      return `<div class="empty"><div class="empty-big">💬</div><p>ユーザーを探して、メッセージを送ってみましょう</p><p><a class="btn-main btn-inline" href="#/talk/search">🔍 ユーザーを探す</a></p></div>`
+      return `${talkTabs('list')}<div class="empty"><div class="empty-big">💬</div><p>ユーザーを探して、メッセージを送ってみましょう</p><p><a class="btn-main btn-inline" href="#/talk/search">🔍 ユーザーを探す</a></p></div>`
     const rows = list
       .map((c) => {
         const n = S.unreadCount(u, c)
@@ -92,7 +103,7 @@
           </a>`
       })
       .join('')
-    return `<div class="talk-list">${rows}</div>`
+    return `${talkTabs('list')}<div class="talk-list">${rows}</div>`
   }
 
   // ---- SCR-31 トーク ----
@@ -595,8 +606,8 @@
     const u = ctx.user
     const list = S.favorites(u)
     if (!list.length)
-      return '<div class="empty"><div class="empty-big">☆</div><p>ユーザーを探す画面やトークのメンバー一覧で ☆ を押すと、ここに表示されます</p><p><a href="#/talk/search">🔍 ユーザーを探す</a></p></div>'
-    return `<div class="user-list">${list.map((x) => userRow(u, x)).join('')}</div><p class="muted small">名前を押すと、その人との個別メッセージを開きます。お気に入りは自分だけに見えます。</p>`
+      return `${talkTabs('fav')}<div class="empty"><div class="empty-big">☆</div><p>ユーザーを探す画面やトークのメンバー一覧で ☆ を押すと、ここに表示されます</p><p><a href="#/talk/search">🔍 ユーザーを探す</a></p></div>`
+    return `${talkTabs('fav')}<div class="user-list">${list.map((x) => userRow(u, x)).join('')}</div><p class="muted small">名前を押すと、その人との個別メッセージを開きます。お気に入りは自分だけに見えます。</p>`
   }
 
   const talkUser = (u) => S.canTalk(u)
@@ -609,10 +620,10 @@
     after: afterSearch,
   })
   App.route('/talk/favorites', {
-    title: 'お気に入り',
-    back: true,
+    title: 'トーク',
     allow: talkUser,
     render: favoritesPage,
+    actions: listActions,
   })
   App.route('/talk', { title: 'トーク', allow: talkUser, render: listPage, actions: listActions })
   App.route('/talk/:id', {
