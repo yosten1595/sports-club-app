@@ -6,7 +6,7 @@
 ;(function (root) {
   'use strict'
 
-  const { esc, md, hm, addDays, startOfDay, sameDay, DAY } = root.U
+  const { esc, md, hm, addDays, startOfDay, sameDay, waited, DAY } = root.U
   const S = root.Store
   const UI = root.UI
   const App = root.App
@@ -149,12 +149,31 @@
       )
     }
 
-    // 2. 対応が必要なこと（通報・送れなかった通知・質問は、あとの PR でデータを足す）
+    // 2. 対応が必要なこと：未回答の質問（部門ごとの件数・最長の待ち時間）と問い合わせ（dashboard.md 5.2）。
+    //    質問の中身は出さない。通報・送れなかった通知は 6 つ目の PR でデータを足す
+    const todo = []
+    const waitingQ = S.inbox(u, 'all', 'waiting')
+    if (waitingQ.length) {
+      const byDept = depts
+        .map((d) => [d.short, waitingQ.filter((q) => q.department_id === d.id).length])
+        .filter(([, n]) => n)
+        .map(([name, n]) => `${name} ${n}`)
+        .join('、')
+      todo.push(
+        `<a class="row-link" href="#/qa?tab=inbox">❓ 未回答の質問 ${waitingQ.length} 件（${esc(byDept)}。最長 ${esc(waited(waitingQ[0].last_posted_at, now))}）→</a>`,
+      )
+    }
+    const waitingO = S.officeInbox(u, 'waiting')
+    if (waitingO.length) {
+      todo.push(
+        `<a class="row-link" href="#/qa?tab=office">✉ 未回答の問い合わせ ${waitingO.length} 件（最長 ${esc(waited(waitingO[0].last_posted_at, now))}）→</a>`,
+      )
+    }
     left.push(
       section(
         '⚠ 対応が必要',
-        `<div class="empty-line">対応が必要なことはありません</div>
-         <div class="muted small">※ 未対応の通報・送れなかった通知・未回答の質問と問い合わせは、それぞれの機能の PR（4〜6 つ目）でダミーデータを足して出します。</div>`,
+        `${todo.length ? todo.join('') : '<div class="empty-line">対応が必要なことはありません</div>'}
+         <div class="muted small">※ 未対応の通報・送れなかった通知は、6 つ目の PR でダミーデータを足して出します。</div>`,
       ),
     )
 

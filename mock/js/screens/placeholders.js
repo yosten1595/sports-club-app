@@ -22,7 +22,7 @@
             `<section class="section">${g.title ? `<h2 class="section-title">${esc(g.title)}</h2>` : ''}<div class="menu-list">${g.items
               .map(
                 ([href, icon, label]) =>
-                  `<a class="menu-item" href="${href}"><span>${icon}</span>${esc(label)}<span class="chev">›</span></a>`,
+                  `<a class="menu-item" href="${href}"><span>${icon}</span>${esc(label)}${href === '#/qa' ? UI.qaCount(ctx.user) : ''}<span class="chev">›</span></a>`,
               )
               .join('')}</div></section>`,
         )
@@ -31,22 +31,16 @@
 
   const all = () => true
   const office = (u) => S.isOffice(u)
-  const coachOrOffice = (u) => S.isOffice(u) || S.hasRole(u, 'COACH')
   const talkUser = (u) => S.isOffice(u) || S.hasRole(u, 'COACH') || S.hasRole(u, 'GUARDIAN')
   const notChild = (u) => !S.isChild(u)
 
   const PR = {
-    4: '4 つ目の PR（質問・Q&A）',
     5: '5 つ目の PR（トーク）',
     6: '6 つ目の PR（事務局の管理・設定・通知）',
   }
 
   // [URL, 画面ID, 画面名, PR, 見られる人, 戻るボタン, 範囲の切り替え]
   const LATER = [
-    ['/qa', 'SCR-23', '質問・Q&A', 4, notChild, true, true],
-    ['/questions/new', 'SCR-24', '質問する', 4, notChild, true],
-    ['/questions/:id', 'SCR-24', '質問・問い合わせの詳細', 4, notChild, true],
-    ['/faqs/new', 'SCR-25', 'Q&A の作成', 4, coachOrOffice, true],
     ['/talk', 'SCR-30', 'トーク', 5, talkUser],
     ['/talk/search', 'SCR-32', 'ユーザーを探す', 5, talkUser, true],
     ['/talk/favorites', 'SCR-33', 'お気に入り', 5, talkUser, true],

@@ -1678,3 +1678,245 @@ body.modal-open {
 .toast {
   z-index: 60;
 }
+
+/* ---- 質問・Q&A（4 つ目の PR） ---- */
+.qa-tabs {
+  display: flex;
+  margin-bottom: 10px;
+  border: 1px solid var(--primary);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.qa-tabs a {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 6px 4px;
+  color: var(--primary);
+  font-weight: 700;
+  font-size: 0.875rem;
+  text-align: center;
+  line-height: 1.3;
+}
+.qa-tabs a + a {
+  border-left: 1px solid var(--primary);
+}
+.qa-tabs a.on {
+  background: var(--primary);
+  color: #fff;
+}
+.qa-urgent {
+  margin-bottom: 12px;
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+.qa-urgent a {
+  white-space: nowrap;
+  font-weight: 700;
+}
+.q-card {
+  padding: 12px;
+}
+.q-card.withdrawn .q-summary {
+  text-decoration: line-through;
+  color: var(--muted);
+}
+.q-summary {
+  margin-top: 4px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.q-asker {
+  font-size: 0.875rem;
+}
+.badge-office {
+  background: #495057;
+}
+.badge-q-waiting {
+  background: #e8590c;
+}
+.badge-q-answered {
+  background: var(--primary);
+}
+.badge-q-resolved {
+  background: #868e96;
+}
+.badge-q-withdrawn {
+  background: #fff;
+  color: #868e96;
+  border: 1px solid #ced4da;
+  text-decoration: line-through;
+}
+.badge-mention {
+  background: #fff;
+  color: #9c36b5;
+  border: 1px solid #9c36b5;
+}
+.badge-draft {
+  background: #fff;
+  color: #a35200;
+  border: 1px dashed #ffa94d;
+}
+.faq {
+  margin-bottom: 8px;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.faq.draft {
+  border-style: dashed;
+  background: #fffdf7;
+}
+.faq summary {
+  min-height: 48px;
+  padding: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.faq-answer {
+  padding: 0 12px 12px;
+  white-space: pre-wrap;
+}
+.faq-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0 12px 12px;
+}
+.qa-ask {
+  margin-top: 16px;
+  padding: 12px;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.q-asked {
+  margin-top: 6px;
+}
+.q-thread {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 12px 0;
+}
+.q-post {
+  max-width: 88%;
+  padding: 10px 12px;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.q-post.answerer {
+  align-self: flex-end;
+  background: #e7f5ff;
+  border-color: #a5d8ff;
+}
+.q-post-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.875rem;
+}
+.q-side {
+  padding: 0 6px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #fff;
+}
+.q-side.answerer {
+  border-color: var(--primary);
+  color: var(--primary);
+  font-weight: 700;
+}
+.q-mentions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 4px;
+}
+.mention-tag {
+  display: inline-block;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: #f3d9fa;
+  color: #862e9c;
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+.q-body {
+  margin-top: 4px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.q-post .photos {
+  margin-top: 6px;
+}
+.q-faq {
+  margin: 12px 0;
+}
+.q-composer {
+  margin-top: 16px;
+  padding: 12px;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.q-composer textarea {
+  min-height: 80px;
+}
+.mention-box {
+  margin-bottom: 10px;
+}
+.mention-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.mention-row .chips {
+  margin-top: 0;
+}
+.mention-list {
+  margin-top: 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #f8f9fa;
+}
+.mention-option,
+.demo-photo,
+.q-send .check {
+  margin-bottom: 0;
+}
+.mention-option {
+  color: var(--text);
+}
+.demo-photo {
+  flex-wrap: wrap;
+  color: var(--text);
+  font-weight: 400;
+}
+.q-send {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.q-send .check {
+  color: var(--text);
+}
+.q-actions {
+  margin-top: 12px;
+}
+.notice.small {
+  font-size: 0.875rem;
+}
+@media (min-width: 1024px) {
+  .q-post {
+    max-width: 75%;
+  }
+}

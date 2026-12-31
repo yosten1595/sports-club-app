@@ -104,6 +104,14 @@
     return targets.some((t) => (t === '/' ? path === '/' : path === t || path.startsWith(`${t}/`)))
   }
 
+  /** 受付の未回答の数の印（答える側だけ。0 なら出さない） */
+  function qaCount(u) {
+    const n = S.waitingCounts(u).total
+    return n
+      ? `<span class="tab-count" aria-label="未回答の質問 ${n} 件">${n > 99 ? '99+' : n}</span>`
+      : ''
+  }
+
   // ---- 外枠 ----
   function shell(ctx, route, body) {
     const u = ctx.user
@@ -116,10 +124,13 @@
     const childSettings = S.isChild(u)
       ? `<a class="icon-btn" href="#/settings" aria-label="設定">⚙</a>`
       : ''
-    const count = (t) =>
-      t.href === '#/announcements' && unread
-        ? `<span class="tab-count" aria-label="未読 ${unread} 件">${unread > 99 ? '99+' : unread}</span>`
-        : ''
+    const count = (t) => {
+      if (t.href === '#/announcements' && unread)
+        return `<span class="tab-count" aria-label="未読 ${unread} 件">${unread > 99 ? '99+' : unread}</span>`
+      // 「その他」（事務局は「管理」）には、質問受付・問い合わせ受付の未回答の数（qa.md 5.9）
+      if (t.href === '#/more') return qaCount(u)
+      return ''
+    }
     const tabHtml = tabs
       .map(
         (t) =>
@@ -135,7 +146,7 @@
           g.items
             .map(
               ([href, icon, label]) =>
-                `<a class="side-item ${ctx.path === href.slice(1) ? 'active' : ''}" href="${href}">${icon} ${esc(label)}</a>`,
+                `<a class="side-item ${ctx.path === href.slice(1) ? 'active' : ''}" href="${href}">${icon} ${esc(label)}${href === '#/qa' ? qaCount(u) : ''}</a>`,
             )
             .join(''),
       )
@@ -444,6 +455,7 @@
     scopeBadge,
     tabsFor,
     moreItemsFor,
+    qaCount,
     shell,
     eventCard,
     dayLabel,

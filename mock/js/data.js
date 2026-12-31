@@ -4,6 +4,7 @@
  *   club_settings / departments / users / memberships / guardian_students
  *   places / place_images / place_statuses / place_status_logs / place_notes / events / attendances
  *   announcements / announcement_recipients / announcement_images
+ *   questions / question_posts / question_post_mentions / question_images / faqs
  * 日時は「作った日」からの相対で作る。日がたったら store.js が日付をずらす。
  * 乱数は決まった種から作るので、何度作っても同じデータになる。
  */
@@ -166,6 +167,11 @@
       announcements: [],
       announcement_recipients: [],
       announcement_images: [],
+      questions: [],
+      question_posts: [],
+      question_post_mentions: [],
+      question_images: [],
+      faqs: [],
     }
 
     // ---- ユーザー・所属 ----
@@ -816,6 +822,312 @@
       readRate: 0.85,
       recipients: [...participantIds],
     })
+
+    // ---- 質問・問い合わせ（qa.md） ----
+    // 部門のほかの保護者（デモ用の人を除く）
+    const guardiansIn = (deptId) =>
+      [...new Set(studentsOf(deptId).flatMap((sid) => guardiansOf(sid)))]
+        .filter((id) => !demoIds.has(id))
+        .map((id) => db.users[id - 1])
+    const soccerG = guardiansIn(1)
+    const basketG = guardiansIn(2)
+    const trackG = guardiansIn(3)
+    // クラブをやめた人（もとはサッカーの保護者）。答える側には「（退会した人）」と出し、書き込めない
+    const leftUser = addUser({ family: ['大野', 'おおの'], given: ['和美', 'かずみ'] })
+    leftUser.deleted_at = ago(4 * DAY)
+
+    let questionId = 1
+    let postId = 1
+    /**
+     * posts: [書いた人, 本文, 何分前, { mentions, photos, edited(何分前) }]
+     * status: OPEN / RESOLVED / WITHDRAWN。resolvedBy: 解決にした人
+     */
+    function addQuestion(o) {
+      const q = {
+        id: questionId++,
+        department_id: o.department_id,
+        asked_by: o.asker.id,
+        status: o.status || 'OPEN',
+        last_post_side: 'ASKER',
+        last_posted_at: null,
+        first_answered_at: null,
+        resolved_by: null,
+        resolved_at: null,
+        withdrawn_at: null,
+        created_at: ago(o.posts[0][2] * MIN),
+      }
+      db.questions.push(q)
+      for (const [by, body, minAgo, opt = {}] of o.posts) {
+        const p = {
+          id: postId++,
+          question_id: q.id,
+          author_id: by.id,
+          side: by.id === o.asker.id ? 'ASKER' : 'ANSWERER',
+          body,
+          created_at: ago(minAgo * MIN),
+          edited_at: opt.edited ? ago(opt.edited * MIN) : null,
+        }
+        db.question_posts.push(p)
+        for (const m of opt.mentions || [])
+          db.question_post_mentions.push({ post_id: p.id, user_id: m.id })
+        ;(opt.photos || []).forEach((label, i) =>
+          db.question_images.push({
+            id: db.question_images.length + 1,
+            post_id: p.id,
+            label,
+            sort_order: i,
+            deleted_at: null,
+            deleted_by: null,
+          }),
+        )
+        q.last_post_side = p.side
+        q.last_posted_at = p.created_at
+        if (p.side === 'ANSWERER' && !q.first_answered_at) q.first_answered_at = p.created_at
+      }
+      if (q.status === 'RESOLVED') {
+        q.resolved_by = (o.resolvedBy || o.asker).id
+        q.resolved_at = ago((o.resolvedAgo || o.posts[o.posts.length - 1][2]) * MIN)
+      }
+      if (q.status === 'WITHDRAWN') q.withdrawn_at = ago(o.withdrawnAgo * MIN)
+      return q
+    }
+    const c1 = coaches[1]
+    // サッカー：保護者が聞き、指導者が答え、メンションして続けて聞いた（未回答に戻った）
+    addQuestion({
+      department_id: 1,
+      asker: parent,
+      posts: [
+        [parent, '明日の練習の持ち物は何ですか？\nさくらは今月から練習に出ています。', 26 * 60],
+        [c1[0], '水筒・すねあて・タオルです。ボールはクラブのものを使います。', 25 * 60],
+        [parent, '雨の日も同じ持ち物でよいですか？', 50, { mentions: [c1[0]] }],
+      ],
+    })
+    // サッカー：まだだれも答えていない（いちばん長く待たせている）
+    addQuestion({
+      department_id: 1,
+      asker: soccerG[0],
+      posts: [
+        [
+          soccerG[0],
+          '友だちを見学に連れて行ってもいいですか？ 小学 2 年生です。',
+          2 * 24 * 60 + 90,
+        ],
+      ],
+    })
+    // サッカー：写真付きの質問に、デモ用の指導者（山田）が答えた（回答あり。山田さんは自分の回答を直せる）
+    addQuestion({
+      department_id: 1,
+      asker: soccerG[1],
+      posts: [
+        [soccerG[1], 'このすねあてで大丈夫でしょうか？', 30 * 60, { photos: ['すねあて'] }],
+        [
+          coach,
+          '大丈夫です。足首まで守る形のものなら、どれでも使えます。',
+          28 * 60,
+          { edited: 27 * 60 },
+        ],
+      ],
+    })
+    // サッカー：解決した質問（ここから Q&A を作ってある）
+    const soccerResolved = addQuestion({
+      department_id: 1,
+      asker: soccerG[2],
+      status: 'RESOLVED',
+      posts: [
+        [
+          soccerG[2],
+          '雨の日の練習はどうなりますか？ 太郎が楽しみにしているので知りたいです。',
+          9 * 24 * 60,
+        ],
+        [
+          c1[1],
+          '雨の日は、朝 7:00 までに連絡で知らせます。体育館に切り替えることが多いです。',
+          9 * 24 * 60 - 40,
+        ],
+        [soccerG[2], '分かりました、ありがとうございます。', 9 * 24 * 60 - 60],
+      ],
+    })
+    // サッカー：まだ答えないうちに、質問した人がクラブをやめた（答える側は書き込めないが、回答がなくても解決にできる）
+    addQuestion({
+      department_id: 1,
+      asker: leftUser,
+      posts: [[leftUser, '来月から練習を休みます。手続きは要りますか？', 6 * 24 * 60]],
+    })
+    // サッカー：取り下げた質問（受付には出ない）
+    addQuestion({
+      department_id: 1,
+      asker: soccerG[3] || soccerG[0],
+      status: 'WITHDRAWN',
+      withdrawnAgo: 3 * 24 * 60 - 20,
+      posts: [[soccerG[3] || soccerG[0], '練習着の色は決まっていますか？', 3 * 24 * 60]],
+    })
+    // バスケ：デモ用の保護者が、家庭のことを聞いた（ほかの保護者には見せない）
+    addQuestion({
+      department_id: 2,
+      asker: parent,
+      posts: [
+        [parent, '大和が膝を少し痛めています。今週の練習は見学だけにしてもよいですか？', 5 * 60],
+      ],
+    })
+    addQuestion({
+      department_id: 2,
+      asker: basketG[0],
+      status: 'RESOLVED',
+      resolvedBy: coaches[2][0],
+      posts: [
+        [basketG[0], 'バスケットシューズのサイズは、少し大きめがよいですか？', 5 * 24 * 60],
+        [coaches[2][0], '0.5cm 大きいくらいがちょうどよいです。', 5 * 24 * 60 - 120],
+      ],
+    })
+    // 陸上：デモ用の指導者（山田）が、陸上の保護者として質問した（回答あり）
+    addQuestion({
+      department_id: 3,
+      asker: coach,
+      posts: [
+        [coach, '冬合宿の保険証のコピーは、いつまでに出せばよいですか？', 2 * 24 * 60],
+        [coaches[3][0], '合宿の初日の集合のときに持ってきてください。', 2 * 24 * 60 - 180],
+      ],
+    })
+    addQuestion({
+      department_id: 3,
+      asker: trackG[0],
+      posts: [
+        [trackG[0], 'スパイクは何年生から使いますか？', 20 * 60, { mentions: [coaches[3][1]] }],
+      ],
+    })
+    // 問い合わせ（事務局へ）
+    addQuestion({
+      department_id: null,
+      asker: member,
+      posts: [
+        [member, '凛のアカウントでログインできません。パスワードを忘れたようです。', 3 * 24 * 60],
+        [
+          office1,
+          '保護者の方の「子どものアカウント」の画面から、パスワードを設定し直せます。',
+          3 * 24 * 60 - 30,
+        ],
+      ],
+    })
+    addQuestion({
+      department_id: null,
+      asker: parent,
+      posts: [[parent, '会費の支払い方法を教えてください。振り込みでもよいですか？', 20 * 60]],
+    })
+    addQuestion({
+      department_id: null,
+      asker: coach,
+      status: 'RESOLVED',
+      posts: [
+        [coach, '通知がメールで届きません。設定を確かめる場所はどこですか？', 8 * 24 * 60],
+        [office2, '「設定」の通知の欄で、メールをオンにしてください。', 8 * 24 * 60 - 60],
+        [coach, '届きました。ありがとうございます。', 8 * 24 * 60 - 120],
+      ],
+    })
+    addQuestion({
+      department_id: null,
+      asker: basketG[1] || basketG[0],
+      posts: [
+        [
+          basketG[1] || basketG[0],
+          '年度の途中で入会できますか？ 知り合いが興味を持っています。',
+          9 * 60,
+        ],
+      ],
+    })
+
+    // ---- Q&A ----
+    const faqOrder = {}
+    function addFaq(deptId, question, answer, by, o = {}) {
+      const key = String(deptId)
+      faqOrder[key] = (faqOrder[key] ?? -1) + 1
+      db.faqs.push({
+        id: db.faqs.length + 1,
+        department_id: deptId,
+        source_question_id: o.source || null,
+        question,
+        answer,
+        published: o.published !== false,
+        sort_order: faqOrder[key],
+        created_by: by.id,
+        created_at: ago((30 - db.faqs.length) * DAY),
+        updated_at: ago((30 - db.faqs.length) * DAY),
+      })
+    }
+    addFaq(
+      null,
+      '会費はいつ払いますか？',
+      '年会費は 4 月に、口座振替でお支払いいただきます。途中で入会した方は、入会した月からの分を月割りにします。',
+      office1,
+    )
+    addFaq(
+      null,
+      '通知が届きません',
+      '「設定」の通知の欄で、メールと Web Push がオンになっているかを確かめてください。スマートフォンでは、ホーム画面に追加すると通知が届きます。',
+      office1,
+    )
+    addFaq(
+      null,
+      '入会・退会の手続きは？',
+      '事務局にお問い合わせください。入会は、事務局から招待のメールを送ります。',
+      office2,
+    )
+    addFaq(
+      null,
+      '会費の口座の変え方',
+      '（下書き）口座を変える用紙を事務局で受け取り、記入して出してください。',
+      office1,
+      { published: false },
+    )
+    addFaq(
+      1,
+      '雨の日の練習はどうなりますか？',
+      '雨の日は、朝 7:00 までに連絡で知らせます。体育館に切り替えることが多いです。',
+      c1[1],
+      { source: soccerResolved.id },
+    )
+    addFaq(
+      1,
+      '持ち物は何が必要ですか？',
+      '水筒・すねあて・タオルです。ボールはクラブのものを使います。',
+      coach,
+    )
+    addFaq(
+      1,
+      '見学はできますか？',
+      'いつでも見学できます。前の日までに、指導者に質問から知らせてください。',
+      coach,
+    )
+    addFaq(
+      1,
+      '練習試合の送り迎え',
+      '（下書き）練習試合の日は、保護者の方の車で送り迎えをお願いすることがあります。',
+      coach,
+      { published: false },
+    )
+    addFaq(
+      2,
+      '体育館シューズは要りますか？',
+      'はい。外で使っていない、室内用のバスケットシューズを持ってきてください。',
+      coaches[2][0],
+    )
+    addFaq(
+      2,
+      '練習の終わりの時刻は？',
+      '20:00 に終わります。お迎えは体育館の入口でお願いします。',
+      coaches[2][1],
+    )
+    addFaq(
+      3,
+      'スパイクの長さは？',
+      '競技場では 9mm までです。それより長いものは使えません。',
+      coaches[3][0],
+    )
+    addFaq(
+      3,
+      '冬の練習の服装は？',
+      '動きやすい長袖と、上着を持ってきてください。手袋もあると便利です。',
+      coaches[3][1],
+    )
 
     db.demo = {
       office: office1.id,
