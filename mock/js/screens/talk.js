@@ -113,7 +113,7 @@
     // メンバーでないトークは 404（事務局も。あるかどうかも教えない）
     if (!c || !S.canOpen(u, c)) return null
     const firstUnread = firstUnreadId(u, c)
-    S.markRead(u, c) // 開いて、いちばん新しいメッセージが出たら既読（下のタブの数もこのあとで数える）
+    S.markTalkRead(u, c) // 開いて、いちばん新しいメッセージが出たら既読（下のタブの数もこのあとで数える）
     const group = c.type === 'GROUP'
     const peer = S.peerOf(u, c)
     const head = group
@@ -319,7 +319,7 @@
     if (sig === lastSig) return
     lastSig = sig
     refreshThread(c)
-    S.markRead(u, c)
+    S.markTalkRead(u, c)
     refreshTabCount(u)
   }
   /** 下のタブ・左のメニューの「トーク」の未読の数を数え直す */

@@ -164,7 +164,7 @@
   const totalUnread = (u) =>
     canTalk(u) ? myConversations(u).reduce((n, c) => n + unreadCount(u, c), 0) : 0
   /** いちばん新しいメッセージまで既読にする（前に戻さない） */
-  function markRead(u, c) {
+  function markTalkRead(u, c) {
     const list = visibleMessages(u, c)
     if (!list.length) return
     const r = memberRow(c, u.id)
@@ -482,7 +482,7 @@
     MODE_LABELS,
     unreadCount,
     totalUnread,
-    markRead,
+    markTalkRead,
     myConversations,
     titleOf,
     messageLine,
