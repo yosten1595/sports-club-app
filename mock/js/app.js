@@ -91,6 +91,7 @@
 
     let html
     let title
+    let shown = false // 画面を出せたか（404 でないか）
     if (found && (!user || !found.allow || found.allow(user, ctx))) {
       const body = found.render(ctx)
       if (body == null) {
@@ -99,12 +100,14 @@
       } else {
         html = found.public ? body : UI.shell(ctx, found, body)
         title = found.title
+        shown = true
       }
     } else {
       html = notFound(ctx)
       title = 'ページが見つかりません'
     }
     app.innerHTML = html
+    if (shown && found.after) found.after(app, ctx)
     document.title = `${title} - クラブ連絡アプリ（プロトタイプ）`
     renderDemoBar(user)
     window.scrollTo(0, 0)
@@ -292,7 +295,10 @@
     else if (actions[`submit:${form.dataset.form}`]) actions[`submit:${form.dataset.form}`](form, e)
   })
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') document.getElementById('demo')?.classList.remove('open')
+    if (e.key === 'Escape') {
+      document.getElementById('demo')?.classList.remove('open')
+      UI.closeDialog()
+    }
   })
   window.addEventListener('hashchange', render)
 

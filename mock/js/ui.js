@@ -193,6 +193,7 @@
   }
 
   function placeLine(ev) {
+    if (ev.canceled_at) return '' // 中止の予定は場所を出さない（calendar-contacts.md 5.5）
     const p = S.currentPlace(ev)
     if (ev.place_mode === 'RAIN' && ev.place_rain_id) {
       // 雨天時の場所に切り替えても、もとの通常時の場所を取り消し線で残す（どこから変わったか分かるように）
@@ -225,11 +226,11 @@
   }
 
   /** 出欠の欄：指導者・事務局は集計、ほかは答えられる人ごとのボタン（attendance.md 5.7） */
-  function attendanceBlock(ctx, ev) {
+  function attendanceBlock(ctx, ev, opts = {}) {
     if (!ev.attendance_required) return ''
     const u = ctx.user
     const rows = []
-    if (S.canSeeCounts(u, ev)) {
+    if (opts.counts !== false && S.canSeeCounts(u, ev)) {
       const c = S.attendanceCounts(ev)
       rows.push(
         `<div class="att-counts">出席 ${c.PRESENT} / 欠席 ${c.ABSENT} / 未回答 ${c.NONE}</div>`,
@@ -295,7 +296,66 @@
     toastTimer = setTimeout(() => el.classList.remove('show'), 2400)
   }
 
+  // ---- 写真（プロトタイプでは見本の画像） ----
+  /** 写真の代わりの見本の画像（SVG）。本番では期限付きの URL の写真を出す */
+  function photoThumb(label, seed) {
+    const colors = ['#74c0fc', '#8ce99a', '#ffd43b', '#ffa8a8', '#b197fc', '#66d9e8']
+    const c = colors[seed % colors.length]
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="160" height="120"><rect width="160" height="120" fill="${c}"/><text x="80" y="66" font-size="18" text-anchor="middle" fill="#212529">📷 ${label}</text></svg>`
+    return `<img class="photo" alt="写真：${esc(label)}" src="data:image/svg+xml,${encodeURIComponent(svg)}">`
+  }
+
+  // ---- 確認ダイアログ ----
+  /**
+   * dialog({ title, body, ok, cancel, danger, onOk })
+   * body は HTML。中のフォームの値は onOk(form) で受け取る。onOk が false を返すと閉じない。
+   */
+  function dialog(o) {
+    let el = document.getElementById('dialog')
+    if (!el) {
+      el = document.createElement('div')
+      el.id = 'dialog'
+      document.body.appendChild(el)
+    }
+    el.innerHTML = `
+      <div class="dialog-back" data-dialog="cancel"></div>
+      <form class="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title" novalidate>
+        <h2 id="dialog-title">${esc(o.title)}</h2>
+        <div class="dialog-body">${o.body || ''}</div>
+        <div class="dialog-error" role="alert"></div>
+        <div class="dialog-actions">
+          ${o.cancel === false ? '' : `<button type="button" class="btn-sub" data-dialog="cancel">${esc(o.cancel || 'キャンセル')}</button>`}
+          ${(o.extra || []).map((x, i) => `<button type="button" class="btn-sub" data-dialog="extra" data-i="${i}">${esc(x.label)}</button>`).join('')}
+          <button type="submit" class="btn-main ${o.danger ? 'danger' : ''}">${esc(o.ok || 'OK')}</button>
+        </div>
+      </form>`
+    el.classList.add('open')
+    const form = el.querySelector('form')
+    const close = () => el.classList.remove('open')
+    const fail = (msg) => {
+      el.querySelector('.dialog-error').textContent = msg
+    }
+    el.querySelectorAll('[data-dialog="cancel"]').forEach((b) => (b.onclick = close))
+    el.querySelectorAll('[data-dialog="extra"]').forEach(
+      (b) =>
+        (b.onclick = () => {
+          if (o.extra[b.dataset.i].onClick(form, fail) !== false) close()
+        }),
+    )
+    form.onsubmit = (e) => {
+      e.preventDefault()
+      e.stopPropagation()
+      if (!o.onOk || o.onOk(form, fail) !== false) close()
+    }
+    const first = form.querySelector('input, textarea, select')
+    ;(first || form.querySelector('[type=submit]')).focus()
+  }
+  const closeDialog = () => document.getElementById('dialog')?.classList.remove('open')
+
   root.UI = {
+    photoThumb,
+    dialog,
+    closeDialog,
     deptColor,
     scopeBadge,
     tabsFor,

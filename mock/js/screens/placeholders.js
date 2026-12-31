@@ -36,7 +36,6 @@
   const notChild = (u) => !S.isChild(u)
 
   const PR = {
-    2: '2 つ目の PR（予定：カレンダー・予定の詳細・出欠・施設）',
     3: '3 つ目の PR（連絡）',
     4: '4 つ目の PR（質問・Q&A）',
     5: '5 つ目の PR（トーク）',
@@ -45,15 +44,6 @@
 
   // [URL, 画面ID, 画面名, PR, 見られる人, 戻るボタン, 範囲の切り替え]
   const LATER = [
-    ['/calendar', 'SCR-11', 'カレンダー', 2, all, false, true],
-    ['/events/new', 'SCR-13', '予定の登録', 2, coachOrOffice, true],
-    ['/events/:id', 'SCR-12', '予定の詳細', 2, all, true],
-    ['/events/:id/edit', 'SCR-13', '予定の編集', 2, coachOrOffice, true],
-    ['/contacts', 'SCR-14', '連絡先', 2, all, false, true],
-    ['/roster', 'SCR-15', '名簿', 2, (u) => S.hasRole(u, 'COACH')],
-    ['/places', 'SCR-16', '施設の一覧', 2, coachOrOffice, true],
-    ['/places/:id', 'SCR-17', '施設の詳細', 2, coachOrOffice, true],
-    ['/admin/places/new', 'SCR-59', '施設の登録', 2, office, true],
     ['/announcements', 'SCR-20', '連絡の一覧', 3, all, false, true],
     ['/announcements/new', 'SCR-22', '連絡の作成', 3, coachOrOffice, true],
     ['/announcements/:id', 'SCR-21', '連絡の詳細', 3, all, true],
