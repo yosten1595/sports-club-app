@@ -1,0 +1,312 @@
+/*
+ * 画面の部品：ヘッダー・下のタブ／左のメニュー・範囲の印・予定カード・連絡カード・出欠ボタン・トースト
+ * 部品の名前と中身は docs/03_screen_design.md 1.4「共通コンポーネント」に合わせている。
+ */
+;(function (root) {
+  'use strict'
+
+  const { esc, md, hm, mdhm, relDay, sameDay, startOfDay, DAY } = root.U
+  const S = root.Store
+
+  // 部門の色：部門を作った順に 8 色をくり返す（calendar-contacts.md 5.6）
+  const DEPT_COLORS = [
+    '#1c7ed6',
+    '#e8590c',
+    '#2f9e44',
+    '#9c36b5',
+    '#d6336c',
+    '#0c8599',
+    '#5f3dc4',
+    '#5c940d',
+  ]
+  const CLUB_COLOR = '#b8860b'
+
+  function deptColor(deptId) {
+    if (deptId == null) return CLUB_COLOR
+    const ids = S.db()
+      .departments.map((d) => d.id)
+      .sort((a, b) => a - b)
+    return DEPT_COLORS[ids.indexOf(deptId) % DEPT_COLORS.length]
+  }
+
+  /** 範囲の印：[★全体] / [サッカー] */
+  function scopeBadge(deptId) {
+    const label = deptId == null ? '★全体' : S.department(deptId).short
+    return `<span class="badge" style="background:${deptColor(deptId)}">${esc(label)}</span>`
+  }
+
+  // ---- メニュー（画面設計書 1.5） ----
+  function tabsFor(u) {
+    if (S.isOffice(u)) {
+      return [
+        { href: '#/admin', icon: '📊', label: '全体の状況', match: ['/admin', '/home'] },
+        { href: '#/calendar', icon: '📅', label: 'カレンダー' },
+        { href: '#/announcements', icon: '📢', label: '連絡' },
+        { href: '#/talk', icon: '💬', label: 'トーク' },
+        { href: '#/more', icon: '🛠', label: '管理' },
+      ]
+    }
+    if (S.isChild(u)) {
+      return [
+        { href: '#/', icon: '🏠', label: 'ホーム' },
+        { href: '#/calendar', icon: '📅', label: 'カレンダー' },
+        { href: '#/announcements', icon: '📢', label: '連絡' },
+        { href: '#/contacts', icon: '📞', label: '連絡先' },
+      ]
+    }
+    const tabs = [
+      { href: '#/', icon: '🏠', label: 'ホーム' },
+      { href: '#/calendar', icon: '📅', label: 'カレンダー' },
+      { href: '#/announcements', icon: '📢', label: '連絡' },
+    ]
+    if (S.showsScope(u)) tabs.push({ href: '#/talk', icon: '💬', label: 'トーク' }) // 部門なしの会員はトークを使わない
+    tabs.push({ href: '#/more', icon: '≡', label: 'その他' })
+    return tabs
+  }
+
+  /** 「その他」（事務局は「管理」）の中身。2 つ以上のロールを持つ人には、使えるものを全部出す */
+  function moreItemsFor(u) {
+    const groups = []
+    const office = S.isOffice(u)
+    const coach = S.hasRole(u, 'COACH')
+    const hasKids = S.children(u).length > 0 || S.hasRole(u, 'GUARDIAN')
+    if (office) {
+      groups.push({
+        title: '管理',
+        items: [
+          ['#/admin/departments', '🏢', 'クラブと部門'],
+          ['#/places', '🏟', '施設'],
+          ['#/admin/users', '👥', 'ユーザー'],
+          ['#/admin/invitations', '✉', '招待'],
+          ['#/admin/role-logs', '📝', '権限変更の記録'],
+          ['#/admin/groups', '👪', 'グループ'],
+          ['#/admin/reports', '🚩', '通報'],
+          ['#/admin/notification-failures', '⚠', '送れなかった通知'],
+        ],
+      })
+    }
+    const items = []
+    if (office) items.push(['#/qa', '❓', '質問・問い合わせ・Q&A'])
+    else if (S.showsScope(u)) items.push(['#/qa', '❓', '質問・Q&A'])
+    else items.push(['#/qa', '❓', '問い合わせ・Q&A'])
+    items.push(['#/contacts', '📞', '連絡先'])
+    if (coach) items.push(['#/roster', '📋', '名簿'])
+    if (coach && !office) items.push(['#/places', '🏟', '施設'])
+    if (hasKids || (!S.showsScope(u) && !office))
+      items.push(['#/settings/children', '🧒', '子どものアカウント'])
+    items.push(['#/settings', '⚙', '設定'])
+    groups.push({ title: office ? 'そのほか' : '', items })
+    return groups
+  }
+
+  function isActiveTab(tab, path) {
+    const targets = tab.match || [tab.href.slice(1)]
+    return targets.some((t) => (t === '/' ? path === '/' : path === t || path.startsWith(`${t}/`)))
+  }
+
+  // ---- 外枠 ----
+  function shell(ctx, route, body) {
+    const u = ctx.user
+    const tabs = tabsFor(u)
+    const unread = S.unreadAnnouncements(u).length // ベルの数（このプロトタイプでは未読の連絡の数。通知の一覧は 6 つ目の PR）
+    const scopeSelect = route.scope && S.showsScope(u) ? scopeSelector(ctx) : ''
+    const back = route.back
+      ? `<button class="icon-btn" data-action="back" aria-label="戻る">←</button>`
+      : '<span class="icon-spacer"></span>'
+    const childSettings = S.isChild(u)
+      ? `<a class="icon-btn" href="#/settings" aria-label="設定">⚙</a>`
+      : ''
+    const tabHtml = tabs
+      .map(
+        (t) =>
+          `<a class="tab ${isActiveTab(t, ctx.path) ? 'active' : ''}" href="${t.href}"><span class="tab-icon">${t.icon}</span><span class="tab-label">${esc(t.label)}</span></a>`,
+      )
+      .join('')
+    const sideMore = moreItemsFor(u)
+      .map(
+        (g) =>
+          (g.title
+            ? `<div class="side-title">${esc(g.title)}</div>`
+            : '<div class="side-title"></div>') +
+          g.items
+            .map(
+              ([href, icon, label]) =>
+                `<a class="side-item ${ctx.path === href.slice(1) ? 'active' : ''}" href="${href}">${icon} ${esc(label)}</a>`,
+            )
+            .join(''),
+      )
+      .join('')
+    return `
+      <div class="layout">
+        <nav class="side" aria-label="メニュー">
+          <div class="side-brand">⚽ ${esc(S.db().club_settings.name)}</div>
+          ${tabs
+            .filter((t) => t.label !== 'その他' && t.label !== '管理')
+            .map(
+              (t) =>
+                `<a class="side-item ${isActiveTab(t, ctx.path) ? 'active' : ''}" href="${t.href}">${t.icon} ${esc(t.label)}</a>`,
+            )
+            .join('')}
+          ${S.isChild(u) ? '' : sideMore}
+        </nav>
+        <div class="main">
+          <header class="header">
+            ${back}
+            <h1 class="header-title">${esc(route.title)}</h1>
+            <div class="header-right">
+              ${scopeSelect}
+              <a class="icon-btn bell" href="#/notifications" aria-label="通知 未読 ${unread} 件">🔔${unread ? `<span class="bell-count">${unread}</span>` : ''}</a>
+              ${childSettings}
+            </div>
+          </header>
+          <main class="content">${body}</main>
+        </div>
+        <nav class="tabs tabs-${tabs.length}" aria-label="タブ">${tabHtml}</nav>
+      </div>`
+  }
+
+  function scopeSelector(ctx) {
+    const u = ctx.user
+    const options = [
+      ['all', 'すべて'],
+      ['club', 'クラブ全体'],
+      ...S.visibleDeptIds(u).map((id) => [String(id), S.department(id).name]),
+    ]
+    return `<select class="scope" data-action="scope" aria-label="範囲">
+      ${options.map(([v, l]) => `<option value="${v}" ${ctx.scope === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}
+    </select>`
+  }
+
+  // ---- 予定カード ----
+  function dayLabel(ev, now) {
+    const s = new Date(ev.starts_at)
+    const e = new Date(ev.ends_at)
+    const today = startOfDay(now)
+    const multi = !sameDay(s, e)
+    if (multi && s < today) {
+      const total = Math.round((startOfDay(e) - startOfDay(s)) / DAY) + 1
+      const nth = Math.round((today - startOfDay(s)) / DAY) + 1
+      return `${md(ev.starts_at)}〜${md(ev.ends_at)}（${nth}/${total} 日目）`
+    }
+    if (multi) return `${md(ev.starts_at)} ${hm(ev.starts_at)}〜${md(ev.ends_at)} ${hm(ev.ends_at)}`
+    return `${md(ev.starts_at)} ${hm(ev.starts_at)}〜${hm(ev.ends_at)}`
+  }
+
+  function placeLine(ev) {
+    const p = S.currentPlace(ev)
+    if (ev.place_mode === 'RAIN' && ev.place_rain_id) {
+      // 雨天時の場所に切り替えても、もとの通常時の場所を取り消し線で残す（どこから変わったか分かるように）
+      const normal = S.place(ev.place_normal_id)
+      return `<div class="place rain">☂ 雨天時の場所：${esc(p.name)}</div><div class="place place-normal">通常の場所：<s>${esc(normal ? normal.name : '')}</s></div>`
+    }
+    return `<div class="place">📍 ${esc(p ? p.name : '')}</div>`
+  }
+
+  function eventCard(ctx, ev, opts = {}) {
+    const now = ctx.now
+    const isToday =
+      sameDay(ev.starts_at, now) || (new Date(ev.starts_at) < now && new Date(ev.ends_at) > now)
+    const canceled = !!ev.canceled_at
+    const attendanceHtml = opts.attendance === false || canceled ? '' : attendanceBlock(ctx, ev)
+    return `
+      <div class="card event-card ${canceled ? 'canceled' : ''} ${ev.place_mode === 'RAIN' ? 'is-rain' : ''}">
+        <a class="card-link" href="#/events/${ev.id}">
+          <div class="card-top">
+            ${scopeBadge(ev.department_id)}
+            ${isToday ? '<span class="badge badge-today">今日</span>' : ''}
+            ${canceled ? '<span class="badge badge-canceled">中止</span>' : ''}
+            <span class="when">${esc(dayLabel(ev, now))}</span>
+          </div>
+          <div class="card-title">${esc(ev.title)}</div>
+          ${placeLine(ev)}
+        </a>
+        ${attendanceHtml}
+      </div>`
+  }
+
+  /** 出欠の欄：指導者・事務局は集計、ほかは答えられる人ごとのボタン（attendance.md 5.7） */
+  function attendanceBlock(ctx, ev) {
+    if (!ev.attendance_required) return ''
+    const u = ctx.user
+    const rows = []
+    if (S.canSeeCounts(u, ev)) {
+      const c = S.attendanceCounts(ev)
+      rows.push(
+        `<div class="att-counts">出席 ${c.PRESENT} / 欠席 ${c.ABSENT} / 未回答 ${c.NONE}</div>`,
+      )
+    }
+    const people = S.answerablePeople(u, ev)
+    // 事務局は部門の予定に答える人ではない。全体の予定だけ自分の分を出す
+    for (const p of people) rows.push(attendanceRow(ctx, ev, p))
+    if (!rows.length) return ''
+    const late = S.afterDeadline(ev, ctx.now) && S.canAnswer(ev, ctx.now)
+    return `<div class="att">${rows.join('')}${late ? '<div class="att-note">回答期限を過ぎています（始まるまでは答えられます）</div>' : ''}</div>`
+  }
+
+  function attendanceRow(ctx, ev, person) {
+    const u = ctx.user
+    const a = S.attendance(ev.id, person.id)
+    const club = ev.department_id == null
+    const labels = club ? ['参加', '不参加'] : ['出席', '欠席']
+    const who = person.id === u.id ? '自分' : person.given_name
+    const open = S.canAnswer(ev, ctx.now)
+    const btn = (status, label) =>
+      `<button class="att-btn ${a && a.status === status ? `on ${status === 'PRESENT' ? 'present' : 'absent'}` : ''}"
+        data-action="answer" data-event="${ev.id}" data-person="${person.id}" data-status="${status}"
+        ${open ? '' : 'disabled'}>${a && a.status === status ? '✔ ' : ''}${label}</button>`
+    let note = ''
+    if (a && a.status) {
+      const by = S.user(a.answered_by)
+      note = `<div class="att-by">${esc(by ? by.given_name : '')}さんが回答（${mdhm(a.answered_at)}）</div>`
+    } else if (!open) {
+      note = '<div class="att-by">未回答のまま始まりました</div>'
+    }
+    return `<div class="att-row"><span class="att-who">${esc(who)}</span><span class="att-btns">${btn('PRESENT', labels[0])}${btn('ABSENT', labels[1])}</span>${note}</div>`
+  }
+
+  // ---- 連絡カード ----
+  function announcementCard(ctx, a, opts = {}) {
+    const sender = S.user(a.sender_id)
+    const r = S.myRecipient(ctx.user, a.id)
+    const unread = r && !r.read_at
+    const stats = opts.stats ? S.readStats(a) : null
+    return `
+      <a class="card ann-card ${a.is_urgent ? 'urgent' : ''}" href="#/announcements/${a.id}">
+        <div class="card-top">
+          ${a.is_urgent ? '<span class="badge badge-urgent">🔴 緊急</span>' : ''}
+          ${scopeBadge(a.department_id)}
+          <span class="card-title-inline">${esc(a.title)}</span>
+        </div>
+        <div class="card-sub">
+          ${esc(sender ? sender.name : '')}・${esc(relDay(a.created_at, ctx.now))}
+          ${unread ? '<span class="unread">● 未読</span>' : ''}
+          ${stats ? `<span class="muted">既読 ${stats.read} / ${stats.total}（${Math.round(stats.rate * 100)}%）</span>` : ''}
+        </div>
+      </a>`
+  }
+
+  // ---- トースト ----
+  let toastTimer = null
+  function toast(message) {
+    const el = document.getElementById('toast')
+    el.textContent = message
+    el.classList.add('show')
+    clearTimeout(toastTimer)
+    toastTimer = setTimeout(() => el.classList.remove('show'), 2400)
+  }
+
+  root.UI = {
+    deptColor,
+    scopeBadge,
+    tabsFor,
+    moreItemsFor,
+    shell,
+    eventCard,
+    dayLabel,
+    placeLine,
+    attendanceBlock,
+    announcementCard,
+    toast,
+    CLUB_COLOR,
+  }
+})(window)
