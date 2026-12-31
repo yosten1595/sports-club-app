@@ -1,7 +1,7 @@
 /*
  * SCR-20 連絡の一覧（/announcements）・SCR-21 連絡の詳細（/announcements/:id）・
- * SCR-22 連絡の作成・編集（/announcements/new、/announcements/:id/edit）と、
- * 予定の参加者への連絡（/announcements/new?event=ID。SCR-12 の「参加者に連絡する」から開く）
+ * SCR-22 連絡の作成・編集（一覧の「＋ 連絡」・詳細の「編集」から、モーダルで開く）と、
+ * 予定の参加者への連絡（SCR-12 の「参加者に連絡する」から、モーダルで開く）
  * 決まり：announcement.md 5 章、画面設計書 SCR-20〜22・SCR-12
  */
 ;(function (root) {
@@ -34,9 +34,9 @@
     const parts = []
     if (sendable) {
       // 範囲で部門を選んでいれば、その部門を宛先の最初の値にする
-      const dept = /^\d+$/.test(ctx.scope) ? `?dept=${ctx.scope}` : ''
+      const dept = /^\d+$/.test(ctx.scope) ? ctx.scope : ''
       parts.push(
-        `<div class="btn-row"><a class="btn-main btn-inline" href="#/announcements/new${dept}">＋ 連絡</a></div>`,
+        `<div class="btn-row"><button class="btn-main btn-inline" data-action="ann-new" data-dept="${dept}">＋ 連絡</button></div>`,
       )
     }
     parts.push(`<div class="chip-filter" role="tablist">
@@ -93,7 +93,7 @@
           ${a.is_urgent ? '<span class="badge badge-urgent">🔴 緊急</span>' : ''}
           ${UI.scopeBadge(a.department_id)}
           ${action ? `<span class="badge badge-action">${esc(action)}</span>` : ''}
-          ${S.canEdit(u, a) ? `<a class="btn-sub btn-small push-right" href="#/announcements/${a.id}/edit">編集</a>` : ''}
+          ${S.canEdit(u, a) ? `<button class="btn-sub btn-small push-right" data-action="ann-edit" data-id="${a.id}">編集</button>` : ''}
         </div>
         <h2 class="detail-title">${esc(a.title)}</h2>
         <div class="muted">${esc(S.senderLabel(a))}・${esc(mdhm(a.created_at))}</div>
@@ -210,28 +210,36 @@
     })
   })
 
-  // ---- SCR-22 連絡の作成・編集 ----
-  function formScreen(ctx) {
-    const u = ctx.user
-    if (ctx.query.event) return participantsForm(ctx)
+  // ---- SCR-22 連絡の作成・編集（今の画面の上にモーダルで開く） ----
+  const actions = (label) =>
+    `<div class="form-actions"><button type="button" class="btn-sub" data-modal="close">キャンセル</button><button class="btn-main" type="submit">${esc(label)}</button></div>`
+  const photoNote = (verb) =>
+    `<div class="field"><span class="field-label">写真（4 枚まで）</span><div class="muted small">📷 写真を${verb}操作は、プロトタイプでは省略しています</div></div>`
+
+  /** 「＋ 連絡」：宛先の最初の値は、範囲で選んでいる部門（なければ自分の最初の部門） */
+  function openNew(deptQuery) {
+    const u = S.currentUser()
     const scopes = S.sendableScopes(u)
-    if (!scopes.length) return null
-    const q = ctx.query.dept
-    const pick = q === 'club' ? null : Number(q)
+    if (!scopes.length) return UI.toast('連絡を送れるのは、指導者と事務局です')
+    const pick = deptQuery === 'club' ? null : Number(deptQuery)
     const dept = scopes.includes(pick) ? pick : (scopes.find((s) => s != null) ?? scopes[0])
-    return `
-      <form class="form ann-form" data-form="ann" data-live="ann" novalidate>
-        <label class="field">宛先
-          <select name="scope">${scopes.map((s) => `<option value="${s == null ? 'club' : s}" ${s === dept ? 'selected' : ''}>${esc(deptName(s))}</option>`).join('')}</select>
-          <span class="muted small" data-count></span>
-          <span class="field-error" data-for="scope"></span>
-        </label>
-        ${fields({ title: '', body: '', urgent: false })}
-        <div class="field"><span class="field-label">写真（4 枚まで）</span><div class="muted small">📷 写真を選ぶ操作は、プロトタイプでは省略しています</div></div>
-        <button class="btn-main" type="submit">送信</button>
-        <p><a href="#/announcements">キャンセル</a></p>
-      </form>`
+    UI.modal({
+      title: '連絡を送る',
+      body: `
+        <form class="form ann-form" data-form="ann" data-live="ann" novalidate>
+          <label class="field">宛先
+            <select name="scope">${scopes.map((s) => `<option value="${s == null ? 'club' : s}" ${s === dept ? 'selected' : ''}>${esc(deptName(s))}</option>`).join('')}</select>
+            <span class="muted small" data-count></span>
+            <span class="field-error" data-for="scope"></span>
+          </label>
+          ${fields({ title: '', body: '', urgent: false })}
+          ${photoNote('選ぶ')}
+          ${actions('送信')}
+        </form>`,
+      after: (el) => refreshCount(el.querySelector('form')),
+    })
   }
+  App.action('ann-new', (el) => openNew(el.dataset.dept))
 
   /** 緊急・題名・本文の欄 */
   function fields(v) {
@@ -287,6 +295,7 @@
       danger: f.is_urgent,
       onOk: () => {
         const a = S.sendAnnouncement(f, u)
+        UI.closeModal()
         UI.toast(f.is_urgent ? '緊急連絡を送りました' : '連絡を送りました')
         App.go(`#/announcements/${a.id}`)
       },
@@ -294,33 +303,36 @@
   })
 
   // ---- 編集（送った人だけ。宛先と緊急は変えられない） ----
-  function editScreen(ctx) {
-    const u = ctx.user
-    const a = S.announcement(Number(ctx.params.id))
-    if (!a || !S.canSeeAnnouncement(u, a) || !S.canEdit(u, a)) return null
+  App.action('ann-edit', (el) => {
+    const u = S.currentUser()
+    const a = S.announcement(Number(el.dataset.id))
+    if (!a || !S.canSeeAnnouncement(u, a) || !S.canEdit(u, a))
+      return UI.toast('この連絡は直せません')
     const eventChange = S.isEventChange(a)
     const imgs = S.images(a)
-    return `
-      <form class="form ann-form" data-form="ann-edit" data-id="${a.id}" novalidate>
-        <div class="field"><span class="field-label">宛先</span><div class="fixed">${UI.scopeBadge(a.department_id)} ${a.event_action ? `<span class="badge badge-action">${esc(S.ACTION_LABELS[a.event_action])}</span>` : ''}<span class="muted">（送ったあとは変えられません）</span></div></div>
-        <div class="field"><span class="field-label">緊急</span><div class="fixed">${a.is_urgent ? '🔴 緊急' : '緊急ではない'} <span class="muted">（変えられません）</span></div></div>
-        ${
-          eventChange
-            ? `<div class="notice">予定の変更の連絡は、自動で作った文なので、題名・本文を直せません。写真だけを直せます。</div>
-               <div class="field"><span class="field-label">題名</span><div class="fixed">${esc(a.title)}</div></div>
-               <div class="field"><span class="field-label">本文</span><div class="fixed ann-body">${esc(a.body)}</div></div>`
-            : `<label class="field">題名（100 文字まで）<input name="title" value="${esc(a.title)}"><span class="field-error" data-for="title"></span></label>
-               <label class="field">本文（2000 文字まで）<textarea name="body" rows="7">${esc(a.body)}</textarea><span class="field-error" data-for="body"></span></label>`
-        }
-        <div class="field"><span class="field-label">写真（${imgs.length} / 4 枚）</span>
-          ${imgs.length ? `<div class="photos">${imgs.map((i) => `<label class="photo-del">${UI.photoThumb(i.label, i.id)}<span><input type="checkbox" name="del" value="${i.id}"> ✕ 消す</span></label>`).join('')}</div>` : '<div class="muted small">写真はありません</div>'}
-          <div class="muted small">📷 写真を足す操作は、プロトタイプでは省略しています</div>
-        </div>
-        <div class="muted small">保存しても、通知は送り直しません。</div>
-        <button class="btn-main" type="submit">保存</button>
-        <p><a href="#/announcements/${a.id}">キャンセル</a></p>
-      </form>`
-  }
+    UI.modal({
+      title: '連絡を直す',
+      body: `
+        <form class="form ann-form" data-form="ann-edit" data-id="${a.id}" novalidate>
+          <div class="field"><span class="field-label">宛先</span><div class="fixed">${UI.scopeBadge(a.department_id)} ${a.event_action ? `<span class="badge badge-action">${esc(S.ACTION_LABELS[a.event_action])}</span>` : ''}<span class="muted">（送ったあとは変えられません）</span></div></div>
+          <div class="field"><span class="field-label">緊急</span><div class="fixed">${a.is_urgent ? '🔴 緊急' : '緊急ではない'} <span class="muted">（変えられません）</span></div></div>
+          ${
+            eventChange
+              ? `<div class="notice">予定の変更の連絡は、自動で作った文なので、題名・本文を直せません。写真だけを直せます。</div>
+                 <div class="field"><span class="field-label">題名</span><div class="fixed">${esc(a.title)}</div></div>
+                 <div class="field"><span class="field-label">本文</span><div class="fixed ann-body">${esc(a.body)}</div></div>`
+              : `<label class="field">題名（100 文字まで）<input name="title" value="${esc(a.title)}"><span class="field-error" data-for="title"></span></label>
+                 <label class="field">本文（2000 文字まで）<textarea name="body" rows="7">${esc(a.body)}</textarea><span class="field-error" data-for="body"></span></label>`
+          }
+          <div class="field"><span class="field-label">写真（${imgs.length} / 4 枚）</span>
+            ${imgs.length ? `<div class="photos">${imgs.map((i) => `<label class="photo-del">${UI.photoThumb(i.label, i.id)}<span><input type="checkbox" name="del" value="${i.id}"> ✕ 消す</span></label>`).join('')}</div>` : '<div class="muted small">写真はありません</div>'}
+            <div class="muted small">📷 写真を足す操作は、プロトタイプでは省略しています</div>
+          </div>
+          <div class="muted small">保存しても、通知は送り直しません。</div>
+          ${actions('保存')}
+        </form>`,
+    })
+  })
 
   App.action('submit:ann-edit', (form) => {
     const u = S.currentUser()
@@ -332,7 +344,8 @@
     f.deleteImageIds = [...form.querySelectorAll('[name=del]:checked')].map((x) => Number(x.value))
     const changed = S.editAnnouncement(a, f, u)
     if (!changed) return UI.toast('変わったところはありません')
-    App.go(`#/announcements/${a.id}`)
+    UI.closeModal()
+    App.render()
     UI.dialog({
       title: '直しました',
       body: '<p>通知は送り直していません。読んだ人にも知らせるには、新しい連絡を送ってください。読んでいない人には再通知できます。</p>',
@@ -341,26 +354,30 @@
     })
   })
 
-  // ---- 予定の参加者への連絡（announcement.md 5.13） ----
-  function participantsForm(ctx) {
-    const u = ctx.user
-    const ev = S.event(Number(ctx.query.event))
-    if (!ev || !S.canSeeEvent(u, ev) || !S.canContactParticipants(u, ev, ctx.now)) return null
+  // ---- 予定の参加者への連絡（announcement.md 5.13。SCR-12 の「参加者に連絡する」から開く） ----
+  function openParticipants(eventId) {
+    const u = S.currentUser()
+    const ev = S.event(eventId)
+    if (!ev || !S.canSeeEvent(u, ev) || !S.canContactParticipants(u, ev))
+      return UI.toast('この予定には、もう参加者への連絡を送れません')
     const who = ev.attendance_required
       ? `この予定の<b>出席と未回答の${ev.department_id == null ? '人' : '子'}と、その保護者</b>に届きます。欠席と答えた${ev.department_id == null ? '人' : '子'}の家族には届きません。`
       : `出欠を取らない予定なので、${esc(S.audienceLabel(ev.department_id))}に届きます。`
-    return `
-      <form class="form ann-form" data-form="ann-participants" data-event="${ev.id}" novalidate>
-        <div class="field"><span class="field-label">予定</span>
-          <div class="fixed">${UI.scopeBadge(ev.department_id)} <b>${esc(ev.title)}</b> ${esc(S.eventWhen(ev))}</div>
-        </div>
-        <div class="notice">👥 ${who}送る前に、宛先の一覧を確かめます。</div>
-        ${fields({ title: S.participantTitle(ev), body: '', urgent: false })}
-        <div class="field"><span class="field-label">写真（4 枚まで）</span><div class="muted small">📷 写真を選ぶ操作は、プロトタイプでは省略しています</div></div>
-        <button class="btn-main" type="submit">宛先を確かめる</button>
-        <p><a href="#/events/${ev.id}">やめる</a></p>
-      </form>`
+    UI.modal({
+      title: '参加者に連絡する',
+      body: `
+        <form class="form ann-form" data-form="ann-participants" data-event="${ev.id}" novalidate>
+          <div class="field"><span class="field-label">予定</span>
+            <div class="fixed">${UI.scopeBadge(ev.department_id)} <b>${esc(ev.title)}</b> ${esc(S.eventWhen(ev))}</div>
+          </div>
+          <div class="notice">👥 ${who}送る前に、宛先の一覧を確かめます。</div>
+          ${fields({ title: S.participantTitle(ev), body: '', urgent: false })}
+          ${photoNote('選ぶ')}
+          ${actions('宛先を確かめる')}
+        </form>`,
+    })
   }
+  App.action('ann-participants', (el) => openParticipants(Number(el.dataset.event)))
 
   function previewBody(ev, p, message) {
     const club = ev.department_id == null
@@ -378,10 +395,11 @@
       ${message ? `<p class="status-line warn" role="alert">${esc(message)}</p>` : ''}
       <p><b>${summary}</b></p>
       <ul class="att-list preview-list">${rows || '<li class="muted">宛先の人がいません</li>'}</ul>
-      <p class="muted small">電話番号・メールアドレスは出しません。</p>
+      <p class="muted small">電話番号・メールアドレスは出しません。「キャンセル」で入力に戻ります（入れたものは残ります）。</p>
       ${ev.attendance_required ? `<button type="button" class="link demo-link" data-action="ann-demo-change" data-event="${ev.id}">（デモ）ほかの人が出欠を答え直したことにする</button>` : ''}`
   }
 
+  /** 宛先の一覧は、入力のモーダルの上に確認ダイアログで重ねて出す */
   function showPreview(form, ev, p, message) {
     const u = S.currentUser()
     UI.dialog({
@@ -396,6 +414,7 @@
           showPreview(form, ev, res.preview, '宛先が変わりました。もう一度確かめてください')
           return false
         }
+        UI.closeModal()
         if (res.error) {
           UI.toast('この予定には、もう参加者への連絡を送れません')
           return App.go(`#/events/${ev.id}`)
@@ -427,22 +446,5 @@
   })
 
   App.route('/announcements', { title: '連絡', scope: true, render: list })
-  App.route('/announcements/new', {
-    title: '連絡の作成',
-    back: true,
-    allow: (u) => S.isOffice(u) || S.hasRole(u, 'COACH'),
-    render: formScreen,
-    after: (el) => {
-      const form = el.querySelector('form[data-live="ann"]')
-      if (form) refreshCount(form)
-    },
-  })
-  App.route('/announcements/:id/edit', {
-    title: '連絡の編集',
-    back: true,
-    allow: (u) => S.isOffice(u) || S.hasRole(u, 'COACH'),
-    render: editScreen,
-  })
-  // /announcements/new より後に足す（先に足すと new を連絡の ID として読んでしまう）
   App.route('/announcements/:id', { title: '連絡', back: true, render: detail })
 })(window)

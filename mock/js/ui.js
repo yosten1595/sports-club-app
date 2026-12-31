@@ -364,11 +364,82 @@
   }
   const closeDialog = () => document.getElementById('dialog')?.classList.remove('open')
 
+  // ---- 入力のモーダル（作成・編集の形を、今の画面の上に開く） ----
+  /**
+   * modal({ title, body, after })
+   * body はフォームの HTML（ボタンは .form-actions の中に置くと、下に固定される）。
+   * after(el) は中身を入れたあとに動く。入力を変えたあとに閉じようとすると、確かめてから閉じる。
+   * 送った・保存したあとは closeModal() で閉じる（確かめない）。
+   */
+  function modal(o) {
+    let el = document.getElementById('modal')
+    if (!el) {
+      el = document.createElement('div')
+      el.id = 'modal'
+      document.body.appendChild(el)
+      el.addEventListener('input', () => (el.dataset.dirty = '1'))
+      el.addEventListener('change', () => (el.dataset.dirty = '1'))
+      el.addEventListener('click', (e) => {
+        if (e.target.closest('[data-modal="close"]')) {
+          e.preventDefault()
+          requestCloseModal()
+        }
+      })
+    }
+    el.dataset.dirty = ''
+    el.innerHTML = `
+      <div class="modal-back" data-modal="close"></div>
+      <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+        <div class="modal-head">
+          <h2 id="modal-title">${esc(o.title)}</h2>
+          <button type="button" class="icon-btn" data-modal="close" aria-label="閉じる">✕</button>
+        </div>
+        <div class="modal-body">${o.body}</div>
+      </div>`
+    el.classList.add('open')
+    document.body.classList.add('modal-open')
+    if (o.after) o.after(el)
+    const first = el.querySelector(
+      '.modal-body input:not([type=hidden]), .modal-body textarea, .modal-body select',
+    )
+    if (first) first.focus()
+    return el
+  }
+  const isModalOpen = () => !!document.getElementById('modal')?.classList.contains('open')
+  function closeModal() {
+    const el = document.getElementById('modal')
+    if (!el) return
+    el.classList.remove('open')
+    el.innerHTML = ''
+    el.dataset.dirty = ''
+    document.body.classList.remove('modal-open')
+  }
+  /** ✕・背景・Esc・キャンセル：入力を変えていれば、確かめてから閉じる */
+  function requestCloseModal() {
+    const el = document.getElementById('modal')
+    if (!el || !el.classList.contains('open')) return
+    if (!el.dataset.dirty) return closeModal()
+    dialog({
+      title: '入力した内容を捨てますか？',
+      body: '<p>入力した内容は保存されません。閉じてよろしいですか？</p>',
+      ok: '閉じる',
+      cancel: '入力に戻る',
+      danger: true,
+      onOk: () => closeModal(),
+    })
+  }
+  const isDialogOpen = () => !!document.getElementById('dialog')?.classList.contains('open')
+
   root.UI = {
     photoThumb,
     photoButton,
     dialog,
     closeDialog,
+    isDialogOpen,
+    modal,
+    closeModal,
+    requestCloseModal,
+    isModalOpen,
     deptColor,
     scopeBadge,
     tabsFor,

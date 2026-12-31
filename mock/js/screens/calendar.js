@@ -29,7 +29,7 @@
           <a role="tab" class="${view === 'month' ? 'on' : ''}" href="${link(ctx, { view: 'month' })}">月</a>
           <a role="tab" class="${view === 'week' ? 'on' : ''}" href="${link(ctx, { view: 'week' })}">週</a>
         </div>
-        ${canCreate ? `<a class="btn-main btn-inline" href="#/events/new?d=${dateOnly(selected)}${ctx.scope && ctx.scope !== 'all' && ctx.scope !== 'club' ? `&dept=${ctx.scope}` : ''}">＋ 予定</a>` : ''}
+        ${canCreate ? `<button class="btn-main btn-inline" data-action="ev-new" data-d="${dateOnly(selected)}" data-dept="${ctx.scope && ctx.scope !== 'all' && ctx.scope !== 'club' ? ctx.scope : ''}">＋ 予定</button>` : ''}
       </div>
       ${body}`
   }
