@@ -186,6 +186,43 @@
     return all.filter((x) => x.id !== author.id)
   }
 
+  /**
+   * 書き込みの通知を作る（本文は入れない。qa.md 5.7・notification.md 5.5）。
+   * 質問した人の書き込みは答える側へ（QUESTION）、答える側の書き込みは質問した人へ（ANSWER）とメンションした人へ
+   */
+  function notifyPost(q, p, author, targets) {
+    const common = {
+      key: `question-post:${p.id}`,
+      link: `/questions/${q.id}`,
+      body: `${author.name}さんから`,
+    }
+    const others = (list) => list.filter((x) => x && x.id !== author.id).map((x) => x.id)
+    if (p.side === 'ASKER') {
+      return S.notify({
+        ...common,
+        type: 'QUESTION',
+        userIds: others(targets),
+        title:
+          q.department_id == null
+            ? '問い合わせがあります'
+            : `${S.department(q.department_id).name}に質問があります`,
+      })
+    }
+    const asker = S.user(q.asked_by)
+    S.notify({
+      ...common,
+      type: 'ANSWER',
+      userIds: others([asker]),
+      title: '質問に回答がありました',
+    })
+    S.notify({
+      ...common,
+      type: 'QUESTION',
+      userIds: others(targets.filter((x) => x && x.id !== q.asked_by)),
+      title: '質問の回答で呼ばれました',
+    })
+  }
+
   // ---- 一覧（qa.md 5.9） ----
   const firstPost = (q) => posts(q)[0] || null
   /** 一覧に出す本文：最初の書き込みの初めの 40 文字（写真だけなら「📷 写真」） */
@@ -306,9 +343,11 @@
       created_at: nowIso(),
     }
     db().questions.push(q)
-    insertPost(q, u, f)
+    const p = insertPost(q, u, f)
+    const notified = askerPostTargets(u, q.department_id, f.mentionIds)
+    notifyPost(q, p, u, notified)
     S.save()
-    return { question: q, notified: askerPostTargets(u, q.department_id, f.mentionIds) }
+    return { question: q, notified }
   }
 
   /** 続けて書き込む・答える。resolve：「解決にして送る」 */
@@ -328,6 +367,7 @@
       p.side === 'ASKER'
         ? askerPostTargets(u, q.department_id, f.mentionIds)
         : [S.user(q.asked_by), ...f.mentionIds.map(S.user)]
+    notifyPost(q, p, u, p.side === 'ASKER' ? notified : f.mentionIds.map(S.user))
     return { post: p, notified }
   }
 
@@ -355,6 +395,15 @@
     if (!changed) return { unchanged: true }
     p.body = f.body
     p.edited_at = nowIso()
+    if (p.side === 'ANSWERER')
+      S.notify({
+        type: 'ANSWER',
+        key: `question-post-edit:${p.id}:${p.edited_at}`,
+        userIds: [q.asked_by].filter((id) => id !== u.id),
+        title: '質問の回答が直されました',
+        body: `${u.name}さんから`,
+        link: `/questions/${q.id}`,
+      })
     S.save()
     return { notified: p.side === 'ANSWERER' ? [S.user(q.asked_by)] : [] }
   }

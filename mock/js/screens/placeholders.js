@@ -29,19 +29,14 @@
         .join(''),
   })
 
-  const all = () => true
   const office = (u) => S.isOffice(u)
-  const notChild = (u) => !S.isChild(u)
 
   const PR = {
-    6: '6 つ目の PR（事務局の管理・設定・通知）',
+    6: '6 つ目の PR（事務局の管理・送れなかった通知）',
   }
 
   // [URL, 画面ID, 画面名, PR, 見られる人, 戻るボタン, 範囲の切り替え]
   const LATER = [
-    ['/settings', 'SCR-40', '設定', 6, all, true],
-    ['/settings/children', 'SCR-41', '子どものアカウント', 6, notChild, true],
-    ['/notifications', 'SCR-42', '通知の一覧', 6, all, true],
     ['/admin/departments', 'SCR-51', 'クラブと部門の管理', 6, office, true],
     ['/admin/users', 'SCR-52', 'ユーザーの一覧', 6, office, true],
     ['/admin/users/:id', 'SCR-53', 'ユーザーの詳細', 6, office, true],

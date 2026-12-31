@@ -51,7 +51,10 @@
   const audienceLabel = (departmentId) =>
     departmentId == null ? '会員全員' : `${S.department(departmentId).name}の全員`
 
-  /** 連絡を 1 つ作る（宛先は送った時点で固定する）。o.recipients があれば、その人たち（参加者への連絡） */
+  /**
+   * 連絡を 1 つ作る（宛先は送った時点で固定する）。o.recipients があれば、その人たち（参加者への連絡）。
+   * 宛先の人に通知も作る（o.notifyKey があれば、その操作の印で 1 人 1 通にまとめる）
+   */
   function createAnnouncement(o) {
     const a = {
       id: nextId(db().announcements),
@@ -72,6 +75,7 @@
     for (const userId of ids) {
       db().announcement_recipients.push({ announcement_id: a.id, user_id: userId, read_at: null })
     }
+    S.notifyAnnouncement(a, ids, o.notifyKey)
     return a
   }
 
@@ -226,7 +230,16 @@
       db().events.push(ev)
       created.push(ev)
     }
-    // 登録の通知は必ず送る（1 人 1 通）。連絡は作らない（schedule.md 5.7）。通知の一覧は 6 つ目の PR
+    // 登録の通知は必ず送る（1 人 1 通）。連絡は作らない（schedule.md 5.7）
+    const first = created[0]
+    S.notify({
+      type: 'EVENT',
+      key: `event-create:${u.id}:${first.created_at}`,
+      userIds: recipientIds(f.department_id, u.id),
+      title: `新しい予定：${md(first.starts_at)} ${hm(first.starts_at)} ${first.title}${created.length > 1 ? ` ほか ${created.length - 1} 件` : ''}`,
+      body: f.department_id == null ? 'クラブ全体の予定' : S.department(f.department_id).name,
+      link: `/events/${first.id}`,
+    })
     S.save()
     return created
   }
@@ -385,9 +398,17 @@
       .filter((e) => overlaps(st, dayStr(e.starts_at), dayStr(e.ends_at)))
       .filter((e) => !(beforeIds || []).includes(e.id))
   }
-  /** 通知の送る先の説明（facility.md 5.6）。「使えない」のときだけ送る */
-  function facilityNoticeText(st, events) {
+  /** 通知を作って、送る先の説明を返す（facility.md 5.6）。「使えない」のときだけ送る。入れた本人には送らない */
+  function facilityNoticeText(st, events, u) {
     if (st.stage !== 'UNAVAILABLE' || !events.length) return ''
+    S.notify({
+      type: 'FACILITY',
+      key: `place-status:${st.id}:${st.updated_at}`,
+      userIds: S.facilityTargets(events).filter((id) => id !== u.id),
+      title: S.facilityTitle(st),
+      body: `${st.body}（対象の予定 ${events.length} 件）`,
+      link: `/places/${st.place_id}`,
+    })
     const depts = [...new Set(events.map((e) => e.department_id))]
     const names = depts.filter((d) => d != null).map((d) => `${S.department(d).short}部門の指導者`)
     return `${[...names, '事務局'].join('と')}に知らせました（対象の予定 ${events.length} 件）`
@@ -399,7 +420,7 @@
       Object.assign(existing, f, { updated_at: nowIso() })
       logStatus(existing, 'UPDATE', u)
       S.save()
-      return facilityNoticeText(existing, affectedEvents(existing, before))
+      return facilityNoticeText(existing, affectedEvents(existing, before), u)
     }
     const st = {
       id: nextId(db().place_statuses),
@@ -414,7 +435,7 @@
     db().place_statuses.push(st)
     logStatus(st, 'CREATE', u)
     S.save()
-    return facilityNoticeText(st, affectedEvents(st))
+    return facilityNoticeText(st, affectedEvents(st), u)
   }
   function resolveStatus(st, u) {
     st.resolved_at = nowIso()
@@ -426,8 +447,9 @@
     st.resolved_at = null
     st.resolved_by = null
     logStatus(st, 'REOPEN', u)
+    st.updated_at = nowIso()
     S.save()
-    return facilityNoticeText(st, affectedEvents(st))
+    return facilityNoticeText(st, affectedEvents(st), u)
   }
 
   // ---- 書き込み（facility.md 5.8） ----
@@ -483,10 +505,12 @@
           changes.push(`正式名称：${before.name} → ${existing.name}`)
         if (before.address !== existing.address)
           changes.push(`住所：${before.address} → ${existing.address}`)
+        const key = `place-update:${existing.id}:${nowIso()}` // 2 つの部門にいる人にも 1 通
         const make = (deptId, list) =>
           createAnnouncement({
             department_id: deptId,
             sender: u,
+            notifyKey: key,
             title: notice.title,
             body: `${notice.body}\n\n${changes.join('\n')}\n\n対象の予定：\n${list.map((e) => `・${eventWhen(e)} ${e.title}`).join('\n')}`,
           })
