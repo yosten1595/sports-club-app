@@ -1444,3 +1444,237 @@ select {
 .note-body {
   white-space: pre-wrap;
 }
+
+/* ---- 連絡（3 つ目の PR） ---- */
+.tab-icon,
+.side-item {
+  position: relative;
+}
+.tab-count {
+  position: absolute;
+  top: -4px;
+  right: -14px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 9px;
+  background: var(--urgent);
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+}
+.side-item .tab-count {
+  position: static;
+  display: inline-block;
+  margin-left: 6px;
+}
+.badge-action {
+  background: #fff;
+  color: var(--text);
+  border: 1px solid var(--line);
+}
+.edited {
+  font-size: 0.8125rem;
+  color: var(--muted);
+}
+.card-sub .edited {
+  padding: 0 6px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.ann-card {
+  display: block;
+  color: inherit;
+}
+.ann-card.has-photo {
+  display: grid;
+  grid-template-columns: 1fr 72px;
+  gap: 0 10px;
+}
+.ann-card.has-photo > :not(.ann-thumb) {
+  grid-column: 1;
+}
+.ann-thumb {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+}
+.ann-thumb .photo {
+  width: 72px;
+  height: 54px;
+}
+.ann-head {
+  margin-bottom: 12px;
+}
+.ann-head.urgent {
+  padding-left: 10px;
+  border-left: 8px solid var(--urgent);
+}
+.push-right {
+  margin-left: auto;
+}
+.btn-small {
+  min-height: 36px;
+  padding: 4px 12px;
+  display: inline-flex;
+  align-items: center;
+}
+.ann-body {
+  white-space: pre-wrap;
+  line-height: 1.7;
+  margin: 12px 0;
+}
+.ann-event {
+  margin: 8px 0;
+}
+.ann-event .more-link {
+  min-height: 0;
+  padding: 4px 0 0;
+  color: var(--primary);
+}
+.photo-wrap {
+  position: relative;
+}
+.photo-btn {
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: zoom-in;
+}
+.photo-menu {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.92);
+  font-weight: 700;
+  cursor: pointer;
+}
+.ann-photos .photo {
+  width: 160px;
+  height: 120px;
+}
+.zoom .photo {
+  width: 100%;
+  height: auto;
+}
+.photo-del {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.photo-del input {
+  width: auto;
+  min-height: 0;
+}
+.read-status .segmented {
+  margin-top: 8px;
+}
+.guardian-read {
+  width: 100%;
+  font-size: 0.875rem;
+  color: var(--present);
+}
+.preview-list {
+  max-height: 45vh;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 0 10px;
+}
+.badge-present {
+  background: var(--present);
+}
+.badge-none {
+  background: #fff;
+  color: #a35200;
+  border: 1px solid #ffc078;
+}
+.demo-link {
+  margin-top: 4px;
+  font-size: 0.875rem;
+  color: #a35200;
+}
+.read-status {
+  margin-top: 24px;
+}
+
+/* ---- 入力のモーダル（スマートフォンは画面いっぱい、パソコンは真ん中） ---- */
+#modal {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+}
+#modal.open {
+  display: block;
+}
+body.modal-open {
+  overflow: hidden;
+}
+.modal-back {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.45);
+}
+.modal {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+}
+.modal-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 8px 8px 16px;
+  padding-top: max(8px, env(safe-area-inset-top, 0px));
+  background: #fff;
+  border-bottom: 1px solid var(--line);
+}
+.modal-head h2 {
+  flex: 1;
+  margin: 0;
+  font-size: 1.125rem;
+}
+.modal-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px;
+  padding-bottom: 0;
+}
+.modal .form-actions {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin: 16px -16px 0;
+  padding: 12px 16px calc(12px + var(--safe-b));
+  background: #fff;
+  border-top: 1px solid var(--line);
+}
+.modal .form-actions .btn-main {
+  width: auto;
+  padding: 0 20px;
+}
+@media (min-width: 1024px) {
+  .modal {
+    inset: auto;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    width: min(92vw, 640px);
+    max-height: 88vh;
+    border-radius: 14px;
+    overflow: hidden;
+  }
+}
+.toast {
+  z-index: 60;
+}

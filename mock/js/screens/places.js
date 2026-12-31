@@ -1,5 +1,5 @@
 /*
- * SCR-16 施設の一覧（/places）・SCR-17 施設の詳細（/places/:id）・SCR-59 施設の登録・編集（/admin/places/...）
+ * SCR-16 施設の一覧（/places）・SCR-17 施設の詳細（/places/:id）・SCR-59 施設の登録・編集（一覧・詳細からモーダルで開く）
  * 見られるのは事務局と指導者だけ（保護者・生徒・会員には 404）。使用停止の施設は事務局だけ。
  * 決まり：facility.md 5 章、画面設計書 SCR-16・17・59
  */
@@ -65,7 +65,7 @@
       })
       .join('')
     return `
-      ${office ? '<div class="btn-row"><a class="btn-main btn-inline" href="#/admin/places/new">＋ 施設を登録</a></div>' : ''}
+      ${office ? '<div class="btn-row"><button class="btn-main btn-inline" data-action="pl-new">＋ 施設を登録</button></div>' : ''}
       ${
         office
           ? `<div class="segmented small-seg"><a class="${tab === 'active' ? 'on' : ''}" href="${link({ tab: '' })}">使用中</a><a class="${tab === 'retired' ? 'on' : ''}" href="${link({ tab: 'retired' })}">使用停止</a></div>`
@@ -123,7 +123,7 @@
     return `
       ${retired ? `<div class="banner canceled-banner">使用停止中 ${office ? `<button class="btn-sub" data-action="pl-unretire" data-id="${p.id}">使用を再開</button>` : ''}</div>` : ''}
       <div class="detail-head">
-        <div class="head-row"><h2 class="detail-title">${esc(p.name)}</h2>${office ? `<a class="btn-sub" href="#/admin/places/${p.id}/edit">編集</a>` : ''}</div>
+        <div class="head-row"><h2 class="detail-title">${esc(p.name)}</h2>${office ? `<button class="btn-sub" data-action="pl-edit" data-id="${p.id}">編集</button>` : ''}</div>
         ${p.alias ? `<div class="muted">呼び名：${esc(p.alias)}</div>` : ''}
         <div>${esc(p.address)} <a href="${mapUrl(p.address)}" target="_blank" rel="noopener">🗺 地図で開く</a></div>
         ${p.note ? `<div class="muted small">${esc(p.note)}</div>` : ''}
@@ -292,9 +292,7 @@
   })
 
   // ---- SCR-59 施設の登録・編集（事務局） ----
-  function form(ctx) {
-    const p = ctx.params.id ? S.place(Number(ctx.params.id)) : null
-    if (ctx.params.id && !p) return null
+  function form(p) {
     const photos = p ? S.db().place_images.filter((i) => i.place_id === p.id) : []
     const future = p ? S.futureEventsUsing(p.id) : []
     const used = p ? S.anyEventsUsing(p.id) : false
@@ -306,7 +304,6 @@
         <label class="field">住所（200 文字まで）<input name="address" maxlength="200" value="${esc(p ? p.address : '')}"><span class="field-error" data-for="address"></span></label>
         <label class="field">補足（行き方・入口・駐車場など。任意）<textarea name="note" maxlength="500" rows="3">${esc(p && p.note ? p.note : '')}</textarea></label>
         <div class="field"><span class="field-label">写真（4 枚まで）</span><div class="photos">${photos.map((i) => UI.photoThumb(i.label, i.id)).join('')}</div><div class="muted small">📷 写真を選ぶ操作は、プロトタイプでは省略しています</div></div>
-        <button class="btn-main" type="submit">保存</button>
         ${
           p
             ? `<div class="section danger-zone">
@@ -317,8 +314,22 @@
         </div>`
             : ''
         }
+        <div class="form-actions"><button type="button" class="btn-sub" data-modal="close">キャンセル</button><button class="btn-main" type="submit">保存</button></div>
       </form>`
   }
+  /** 「＋ 施設を登録」（一覧）・「編集」（詳細）から、今の画面の上にモーダルで開く。事務局だけ */
+  function openPlaceForm(id) {
+    if (!S.isOffice(S.currentUser())) return UI.toast('施設を登録・直せるのは事務局です')
+    const p = id ? S.place(Number(id)) : null
+    if (id && !p) return UI.toast('施設が見つかりません')
+    UI.modal({
+      title: p ? '施設を直す' : '施設を登録する',
+      body: form(p),
+      after: (el) => refreshSimilar(el.querySelector('form[data-live="place"]')),
+    })
+  }
+  App.action('pl-new', () => openPlaceForm(null))
+  App.action('pl-edit', (el) => openPlaceForm(el.dataset.id))
   function refreshSimilar(f) {
     const box = f.querySelector('[data-similar]')
     const similar = S.similarPlaces(f.name.value, Number(f.dataset.id) || null)
@@ -347,6 +358,7 @@
     f.querySelectorAll('.field-error').forEach((x) => (x.textContent = err[x.dataset.for] || ''))
     if (Object.keys(err).length) return
     const done = (p, noticed) => {
+      UI.closeModal()
       UI.toast(noticed ? '保存して、連絡を送りました' : '保存しました')
       App.go(`#/places/${p.id}`)
     }
@@ -409,6 +421,7 @@
       onOk: () => {
         p.retired_at = new Date().toISOString()
         S.save()
+        UI.closeModal()
         UI.toast('使用停止にしました')
         App.go(`#/places/${p.id}`)
       },
@@ -426,6 +439,7 @@
       danger: true,
       onOk: () => {
         S.deletePlace(p)
+        UI.closeModal()
         UI.toast('削除しました')
         App.go('#/places')
       },
@@ -434,17 +448,4 @@
 
   App.route('/places', { title: '施設', back: true, allow: staff, render: list })
   App.route('/places/:id', { title: '施設の詳細', back: true, allow: staff, render: detail })
-  App.route('/admin/places/new', {
-    title: '施設の登録',
-    back: true,
-    allow: (u) => S.isOffice(u),
-    render: form,
-  })
-  App.route('/admin/places/:id/edit', {
-    title: '施設の編集',
-    back: true,
-    allow: (u) => S.isOffice(u),
-    render: form,
-    after: (el) => refreshSimilar(el.querySelector('form[data-live="place"]')),
-  })
 })(window)

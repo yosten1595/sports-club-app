@@ -36,7 +36,6 @@
   const notChild = (u) => !S.isChild(u)
 
   const PR = {
-    3: '3 つ目の PR（連絡）',
     4: '4 つ目の PR（質問・Q&A）',
     5: '5 つ目の PR（トーク）',
     6: '6 つ目の PR（事務局の管理・設定・通知）',
@@ -44,9 +43,6 @@
 
   // [URL, 画面ID, 画面名, PR, 見られる人, 戻るボタン, 範囲の切り替え]
   const LATER = [
-    ['/announcements', 'SCR-20', '連絡の一覧', 3, all, false, true],
-    ['/announcements/new', 'SCR-22', '連絡の作成', 3, coachOrOffice, true],
-    ['/announcements/:id', 'SCR-21', '連絡の詳細', 3, all, true],
     ['/qa', 'SCR-23', '質問・Q&A', 4, notChild, true, true],
     ['/questions/new', 'SCR-24', '質問する', 4, notChild, true],
     ['/questions/:id', 'SCR-24', '質問・問い合わせの詳細', 4, notChild, true],

@@ -1,5 +1,5 @@
 /*
- * SCR-12 予定の詳細（/events/:id）と SCR-13 予定の登録・編集（/events/new、/events/:id/edit）
+ * SCR-12 予定の詳細（/events/:id）と SCR-13 予定の登録・編集（カレンダーの「＋ 予定」・詳細の「編集」から、モーダルで開く）
  * 決まり：schedule.md 5 章、attendance.md 5 章、画面設計書 SCR-12・SCR-13
  */
 ;(function (root) {
@@ -46,6 +46,10 @@
       ),
     )
 
+    // 参加者に連絡する：中止でなく、終わりの日の 23:59 まで（終わったあとも、その日のうちは送れる。announcement.md 5.13）
+    const participants = S.canContactParticipants(u, ev, now)
+      ? `<button class="btn-sub" data-action="ann-participants" data-event="${ev.id}">👥 参加者に連絡する</button>`
+      : ''
     // 操作（変えられる人だけ。終わった予定には出さない）
     if (editable) {
       const btns = []
@@ -65,15 +69,16 @@
         }
       }
       btns.push(`<div class="btn-row">
-        <a class="btn-sub" href="#/events/${ev.id}/edit">編集</a>
+        <button class="btn-sub" data-action="ev-edit" data-id="${ev.id}">編集</button>
         ${canceled ? `<button class="btn-sub" data-action="ev-uncancel" data-id="${ev.id}">中止を取り消す</button>` : `<button class="btn-sub danger" data-action="ev-cancel" data-id="${ev.id}">中止にする</button>`}
-        ${!canceled && new Date(ev.ends_at) > now ? `<a class="btn-sub" href="#/announcements/new?event=${ev.id}">👥 参加者に連絡する</a>` : ''}
+        ${participants}
       </div>`)
       parts.push(`<div class="section">${btns.join('')}</div>`)
     } else if (manage && S.ended(ev, now)) {
       parts.push(
-        '<div class="muted small section">終わった予定は、変える・中止することができません（記録として残します）。</div>',
+        `<div class="muted small section">終わった予定は、変える・中止することができません（記録として残します）。${participants ? '終わりの日のうちは、参加者に連絡できます。' : ''}</div>`,
       )
+      if (participants) parts.push(`<div class="section btn-row">${participants}</div>`)
     }
 
     // 出欠の欄
@@ -337,8 +342,7 @@
           </div>
           <span class="field-error" data-for="deadline"></span>
         </div>
-        <button class="btn-main" type="submit">${editing ? '保存' : '登録'}</button>
-        <p><a href="${editing ? `#/events/${editing.id}` : '#/calendar'}">キャンセル</a></p>
+        <div class="form-actions"><button type="button" class="btn-sub" data-modal="close">キャンセル</button><button class="btn-main" type="submit">${editing ? '保存' : '登録'}</button></div>
       </form>`
   }
 
@@ -512,6 +516,7 @@
         ok: '登録して知らせる',
         onOk: () => {
           const created = S.createEvents(f, u)
+          UI.closeModal()
           UI.toast(`${created.length} 件の予定を登録しました`)
           App.go(
             created.length === 1
@@ -526,6 +531,7 @@
     if (!d.anyChanged) return UI.toast('変わったところはありません')
     if (editing.canceled_at) {
       S.updateEvent(editing, f, u, false)
+      UI.closeModal()
       UI.toast('保存しました（中止の予定なので知らせていません）')
       return App.go(`#/events/${editing.id}`)
     }
@@ -542,27 +548,32 @@
       onOk: (dlg) => {
         const notify = forced || dlg.notify.checked
         const ann = S.updateEvent(editing, f, u, notify, dlg.comment.value.trim())
+        UI.closeModal()
         UI.toast(ann ? '保存して、変更の連絡を送りました' : '保存しました')
         App.go(`#/events/${editing.id}`)
       },
     })
   })
 
-  const canCreate = (u) => S.creatableScopes(u).length > 0
-  App.route('/events/new', {
-    title: '予定の登録',
-    back: true,
-    allow: canCreate,
-    render: formScreen,
-    after: (el) => refreshForm(el.querySelector('form[data-live="event"]')),
-  })
-  App.route('/events/:id/edit', {
-    title: '予定の編集',
-    back: true,
-    allow: (u) => S.isOffice(u) || S.hasRole(u, 'COACH'),
-    render: formScreen,
-    after: (el) => refreshForm(el.querySelector('form[data-live="event"]')),
-  })
-  // /events/new より後に足す（先に足すと new を予定の ID として読んでしまう）
+  // ---- SCR-13 を、今の画面の上にモーダルで開く ----
+  /** opts：{ id }（編集）か { d, dept }（登録。カレンダーで選んだ日と、範囲で選んでいる部門） */
+  function openEventForm(opts) {
+    const ctx = {
+      user: S.currentUser(),
+      params: opts.id ? { id: opts.id } : {},
+      query: { d: opts.d || '', dept: opts.dept || '' },
+      now: new Date(),
+    }
+    const html = opts.id || S.creatableScopes(ctx.user).length ? formScreen(ctx) : null
+    if (!html) return UI.toast('この予定は変えられません')
+    UI.modal({
+      title: opts.id ? '予定を直す' : '予定を登録する',
+      body: html,
+      after: (el) => refreshForm(el.querySelector('form[data-live="event"]')),
+    })
+  }
+  App.action('ev-new', (el) => openEventForm({ d: el.dataset.d, dept: el.dataset.dept }))
+  App.action('ev-edit', (el) => openEventForm({ id: el.dataset.id }))
+
   App.route('/events/:id', { title: '予定の詳細', back: true, render: detail })
 })(window)

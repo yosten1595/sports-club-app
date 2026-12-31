@@ -51,7 +51,7 @@
   const audienceLabel = (departmentId) =>
     departmentId == null ? '会員全員' : `${S.department(departmentId).name}の全員`
 
-  /** 連絡を 1 つ作る（宛先は送った時点で固定する） */
+  /** 連絡を 1 つ作る（宛先は送った時点で固定する）。o.recipients があれば、その人たち（参加者への連絡） */
   function createAnnouncement(o) {
     const a = {
       id: nextId(db().announcements),
@@ -65,9 +65,11 @@
       created_at: nowIso(),
       edited_at: null,
       renotify_count: 0,
+      last_renotified_at: null,
     }
     db().announcements.push(a)
-    for (const userId of recipientIds(a.department_id, a.sender_id)) {
+    const ids = o.recipients || recipientIds(a.department_id, a.sender_id)
+    for (const userId of ids) {
       db().announcement_recipients.push({ announcement_id: a.id, user_id: userId, read_at: null })
     }
     return a

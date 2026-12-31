@@ -106,6 +106,7 @@
       html = notFound(ctx)
       title = 'ページが見つかりません'
     }
+    UI.closeModal() // ほかの画面に移ったら、開いていたモーダルは閉じる
     app.innerHTML = html
     if (shown && found.after) found.after(app, ctx)
     document.title = `${title} - クラブ連絡アプリ（プロトタイプ）`
@@ -297,7 +298,9 @@
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
       document.getElementById('demo')?.classList.remove('open')
-      UI.closeDialog()
+      // 上に重なっているものから閉じる（確認ダイアログ → 入力のモーダル）
+      if (UI.isDialogOpen()) UI.closeDialog()
+      else UI.requestCloseModal()
     }
   })
   window.addEventListener('hashchange', render)

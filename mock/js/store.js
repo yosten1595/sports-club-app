@@ -8,7 +8,7 @@
   'use strict'
 
   const { startOfDay, addDays, DAY } = root.U
-  const KEY = 'sports-club-mock-v2' // データの形を変えたら番号を上げる（古いデータは作り直す）
+  const KEY = 'sports-club-mock-v3' // データの形を変えたら番号を上げる（古いデータは作り直す）
   const SESSION_KEY = 'sports-club-mock-session'
   const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/
   const DATE = /^\d{4}-\d{2}-\d{2}$/
@@ -247,8 +247,16 @@
   const myRecipient = (u, annId) =>
     db().announcement_recipients.find((r) => r.announcement_id === annId && r.user_id === u.id) ||
     null
-  const canSeeAnnouncement = (u, a) =>
-    a.department_id == null ? true : visibleDeptIds(u).includes(a.department_id)
+  /**
+   * 見られる連絡：全体連絡は全員、部門の連絡は今その部門の人と事務局（announcement.md 5.3）。
+   * 参加者への連絡は、宛先の人・その部門の指導者・事務局だけ（欠席の子の家族には見せない）
+   */
+  function canSeeAnnouncement(u, a) {
+    if (a.department_id != null && !visibleDeptIds(u).includes(a.department_id)) return false
+    if (a.event_action !== 'PARTICIPANTS') return true
+    if (isOffice(u) || myRecipient(u, a.id)) return true
+    return a.department_id != null && hasRole(u, 'COACH', a.department_id)
+  }
   /** 自分あての未読の連絡（範囲で絞る） */
   function unreadAnnouncements(u, scope) {
     const ids = scope ? scopeDeptIds(u, scope) : null
