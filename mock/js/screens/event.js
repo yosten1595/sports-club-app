@@ -46,6 +46,10 @@
       ),
     )
 
+    // 参加者に連絡する：中止でなく、終わりの日の 23:59 まで（終わったあとも、その日のうちは送れる。announcement.md 5.13）
+    const participants = S.canContactParticipants(u, ev, now)
+      ? `<a class="btn-sub" href="#/announcements/new?event=${ev.id}">👥 参加者に連絡する</a>`
+      : ''
     // 操作（変えられる人だけ。終わった予定には出さない）
     if (editable) {
       const btns = []
@@ -67,13 +71,14 @@
       btns.push(`<div class="btn-row">
         <a class="btn-sub" href="#/events/${ev.id}/edit">編集</a>
         ${canceled ? `<button class="btn-sub" data-action="ev-uncancel" data-id="${ev.id}">中止を取り消す</button>` : `<button class="btn-sub danger" data-action="ev-cancel" data-id="${ev.id}">中止にする</button>`}
-        ${!canceled && new Date(ev.ends_at) > now ? `<a class="btn-sub" href="#/announcements/new?event=${ev.id}">👥 参加者に連絡する</a>` : ''}
+        ${participants}
       </div>`)
       parts.push(`<div class="section">${btns.join('')}</div>`)
     } else if (manage && S.ended(ev, now)) {
       parts.push(
-        '<div class="muted small section">終わった予定は、変える・中止することができません（記録として残します）。</div>',
+        `<div class="muted small section">終わった予定は、変える・中止することができません（記録として残します）。${participants ? '終わりの日のうちは、参加者に連絡できます。' : ''}</div>`,
       )
+      if (participants) parts.push(`<div class="section btn-row">${participants}</div>`)
     }
 
     // 出欠の欄

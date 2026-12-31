@@ -3,7 +3,7 @@
  * テーブルの形は docs/04_er_diagram.md に合わせている（列は、画面に要るものだけ）。
  *   club_settings / departments / users / memberships / guardian_students
  *   places / place_images / place_statuses / place_status_logs / place_notes / events / attendances
- *   announcements / announcement_recipients
+ *   announcements / announcement_recipients / announcement_images
  * 日時は「作った日」からの相対で作る。日がたったら store.js が日付をずらす。
  * 乱数は決まった種から作るので、何度作っても同じデータになる。
  */
@@ -165,6 +165,7 @@
       attendances: [],
       announcements: [],
       announcement_recipients: [],
+      announcement_images: [],
     }
 
     // ---- ユーザー・所属 ----
@@ -299,9 +300,17 @@
         }
         const family = guardian ? [guardian.family_name, guardian.family_name_kana] : nextFamily()
         const older = rand() < 0.2 // 中学生くらいの子はメールアドレスを持つ
+        // きょうだいで同じ名前にならないように選び直す
+        const taken = guardian
+          ? db.guardian_students
+              .filter((g) => g.guardian_id === guardian.id)
+              .map((g) => db.users[g.student_id - 1].given_name)
+          : []
+        let given = pick(CHILD_GIVEN)
+        while (taken.includes(given[0])) given = pick(CHILD_GIVEN)
         const child = addUser({
           family,
-          given: pick(CHILD_GIVEN),
+          given,
           login_id: older ? null : `kid${String(kidNo).padStart(3, '0')}`,
         })
         kidNo++
@@ -634,11 +643,22 @@
         body: o.body,
         is_urgent: !!o.is_urgent,
         created_at: ago(o.ago),
-        edited_at: null,
-        renotify_count: 0,
+        edited_at: o.edited ? ago(o.edited) : null,
+        renotify_count: o.renotified ? o.renotified.length : 0,
+        last_renotified_at: o.renotified ? ago(Math.min(...o.renotified)) : null,
       }
       db.announcements.push(a)
-      for (const userId of recipientsFor(a.department_id, a.sender_id)) {
+      ;(o.photos || []).forEach((label, i) =>
+        db.announcement_images.push({
+          id: db.announcement_images.length + 1,
+          announcement_id: a.id,
+          label,
+          sort_order: i,
+          deleted_at: null,
+          deleted_by: null,
+        }),
+      )
+      for (const userId of o.recipients || recipientsFor(a.department_id, a.sender_id)) {
         let read
         if (demoIds.has(userId)) read = !(o.unreadFor || []).includes(userId)
         else read = rand() < o.readRate
@@ -706,8 +726,30 @@
       title: '年末の練習日程について',
       body: '年末は 12/28 まで練習します。年始は 1/6 からです。都合の悪い日は出欠で「欠席」にしてください。',
       ago: 2 * DAY,
+      edited: 2 * DAY - 40 * MIN,
+      renotified: [DAY],
       readRate: 0.48,
       unreadFor: [parent.id],
+    })
+    addAnnouncement({
+      department_id: 1,
+      sender_id: coaches[1][1].id,
+      title: '忘れ物があります',
+      body: '昨日の練習のあと、グラウンドに水筒とタオルの忘れ物がありました。\n写真を見て、心当たりのある方は次の練習のときに声をかけてください。',
+      ago: 26 * HOUR,
+      readRate: 0.4,
+      photos: ['水筒', 'タオル'],
+      unreadFor: [parent.id, sakura.id],
+    })
+    addAnnouncement({
+      department_id: 3,
+      sender_id: coaches[3][1].id,
+      title: '競技場の倒木について',
+      body: '競技場の入口の近くで木が倒れています。片付くまで、北側の入口を使ってください。',
+      ago: 30 * HOUR,
+      readRate: 0.6,
+      photos: ['倒木', '北側の入口', '案内の地図'],
+      unreadFor: [coach.id],
     })
     addAnnouncement({
       department_id: null,
@@ -749,6 +791,30 @@
       body: '先週の練習試合は 2 対 1 で勝ちました。みんなよく走りました。',
       ago: 12 * DAY,
       readRate: 0.9,
+    })
+
+    // 予定の参加者への連絡（出席と未回答の子とその保護者だけ。欠席の子の家族には届かない）
+    const lastSoccer = db.events
+      .filter((e) => e.department_id === 1 && e.attendance_required && new Date(e.ends_at) < today)
+      .sort((x, y) => new Date(y.starts_at) - new Date(x.starts_at))[0]
+    const participantIds = new Set()
+    for (const sid of studentsOf(1)) {
+      const at1 = db.attendances.find((x) => x.event_id === lastSoccer.id && x.user_id === sid)
+      if (at1 && at1.status === 'ABSENT') continue
+      participantIds.add(sid)
+      guardiansOf(sid).forEach((g) => participantIds.add(g))
+    }
+    participantIds.delete(coach.id)
+    addAnnouncement({
+      department_id: 1,
+      sender_id: coach.id,
+      event_id: lastSoccer.id,
+      event_action: 'PARTICIPANTS',
+      title: `${root.U.md(lastSoccer.starts_at)} ${lastSoccer.title}：お知らせ`,
+      body: '練習が長引いたため、帰りが 19:15 ごろになります。お迎えの方は少し遅めにお願いします。',
+      ago: now - new Date(lastSoccer.ends_at) + 10 * MIN,
+      readRate: 0.85,
+      recipients: [...participantIds],
     })
 
     db.demo = {

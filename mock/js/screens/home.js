@@ -50,6 +50,7 @@
       const sent = S.db()
         .announcements.filter((a) => a.sender_id === u.id && now - new Date(a.created_at) < 7 * DAY)
         .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
+        .slice(0, 3) // 新しい順に 3 件まで（announcement.md 5.10）
       if (sent.length) {
         parts.push(
           section(
@@ -76,7 +77,9 @@
               .map((a) => UI.announcementCard(ctx, a))
               .join('')
           : '<div class="empty-line">未読の連絡はありません</div>') +
-          `<a class="more-link" href="#/announcements${scopeQs(ctx)}">連絡の一覧へ →</a>`,
+          (unread.length > 5
+            ? `<a class="more-link" href="#/announcements?f=unread${scopeQs(ctx).replace('?', '&')}">すべて見る（未読だけ） →</a>`
+            : `<a class="more-link" href="#/announcements${scopeQs(ctx)}">連絡の一覧へ →</a>`),
       ),
     )
     return parts.join('')

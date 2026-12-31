@@ -116,10 +116,14 @@
     const childSettings = S.isChild(u)
       ? `<a class="icon-btn" href="#/settings" aria-label="設定">⚙</a>`
       : ''
+    const count = (t) =>
+      t.href === '#/announcements' && unread
+        ? `<span class="tab-count" aria-label="未読 ${unread} 件">${unread > 99 ? '99+' : unread}</span>`
+        : ''
     const tabHtml = tabs
       .map(
         (t) =>
-          `<a class="tab ${isActiveTab(t, ctx.path) ? 'active' : ''}" href="${t.href}"><span class="tab-icon">${t.icon}</span><span class="tab-label">${esc(t.label)}</span></a>`,
+          `<a class="tab ${isActiveTab(t, ctx.path) ? 'active' : ''}" href="${t.href}"><span class="tab-icon">${t.icon}${count(t)}</span><span class="tab-label">${esc(t.label)}</span></a>`,
       )
       .join('')
     const sideMore = moreItemsFor(u)
@@ -144,7 +148,7 @@
             .filter((t) => t.label !== 'その他' && t.label !== '管理')
             .map(
               (t) =>
-                `<a class="side-item ${isActiveTab(t, ctx.path) ? 'active' : ''}" href="${t.href}">${t.icon} ${esc(t.label)}</a>`,
+                `<a class="side-item ${isActiveTab(t, ctx.path) ? 'active' : ''}" href="${t.href}">${t.icon} ${esc(t.label)}${count(t)}</a>`,
             )
             .join('')}
           ${S.isChild(u) ? '' : sideMore}
@@ -266,20 +270,25 @@
   }
 
   // ---- 連絡カード ----
+  /** 連絡カード：題名・範囲の印・予定の印・送った人・日時・未読・📷 と 1 枚目の写真・直した印（announcement.md 5.9） */
   function announcementCard(ctx, a, opts = {}) {
-    const sender = S.user(a.sender_id)
     const r = S.myRecipient(ctx.user, a.id)
     const unread = r && !r.read_at
     const stats = opts.stats ? S.readStats(a) : null
+    const imgs = S.images(a)
+    const action = a.event_action ? S.ACTION_LABELS[a.event_action] : ''
     return `
-      <a class="card ann-card ${a.is_urgent ? 'urgent' : ''}" href="#/announcements/${a.id}">
+      <a class="card ann-card ${a.is_urgent ? 'urgent' : ''} ${imgs.length ? 'has-photo' : ''}" href="#/announcements/${a.id}">
+        ${imgs.length ? `<span class="ann-thumb">${photoThumb(imgs[0].label, imgs[0].id)}</span>` : ''}
         <div class="card-top">
           ${a.is_urgent ? '<span class="badge badge-urgent">🔴 緊急</span>' : ''}
           ${scopeBadge(a.department_id)}
-          <span class="card-title-inline">${esc(a.title)}</span>
+          ${action ? `<span class="badge badge-action">${esc(action)}</span>` : ''}
+          <span class="card-title-inline">${esc(a.title)}${imgs.length ? ` <span class="muted" aria-label="写真 ${imgs.length} 枚">📷${imgs.length > 1 ? imgs.length : ''}</span>` : ''}</span>
         </div>
         <div class="card-sub">
-          ${esc(sender ? sender.name : '')}・${esc(relDay(a.created_at, ctx.now))}
+          ${esc(S.senderLabel(a))}・${esc(relDay(a.created_at, ctx.now))}
+          ${a.edited_at ? '<span class="edited">直しました</span>' : ''}
           ${unread ? '<span class="unread">● 未読</span>' : ''}
           ${stats ? `<span class="muted">既読 ${stats.read} / ${stats.total}（${Math.round(stats.rate * 100)}%）</span>` : ''}
         </div>
@@ -304,6 +313,9 @@
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="160" height="120"><rect width="160" height="120" fill="${c}"/><text x="80" y="66" font-size="18" text-anchor="middle" fill="#212529">📷 ${label}</text></svg>`
     return `<img class="photo" alt="写真：${esc(label)}" src="data:image/svg+xml,${encodeURIComponent(svg)}">`
   }
+  /** 押すと拡大する写真（写真の機能定義書 6 章の「写真の表示」） */
+  const photoButton = (label, seed) =>
+    `<button type="button" class="photo-btn" data-action="photo-zoom" data-label="${esc(label)}" data-seed="${seed}" aria-label="写真「${esc(label)}」を拡大">${photoThumb(label, seed)}</button>`
 
   // ---- 確認ダイアログ ----
   /**
@@ -354,6 +366,7 @@
 
   root.UI = {
     photoThumb,
+    photoButton,
     dialog,
     closeDialog,
     deptColor,
