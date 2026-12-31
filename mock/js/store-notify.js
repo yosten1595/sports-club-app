@@ -106,12 +106,19 @@
     }
     return n
   }
+  /**
+   * すべて既読にする。未読の通知が指している連絡も既読にする（ホーム・連絡の一覧の未読とそろえる。
+   * notification.md 5.8・announcement.md 5.4）。質問・トークなどは通知だけを既読にする
+   */
   function readAllNotifications(u) {
     let changed = 0
     for (const n of myNotifications(u))
       if (!n.read_at) {
         n.read_at = nowIso()
         changed++
+        const m = /^\/announcements\/(\d+)$/.exec(n.link)
+        const a = m && S.announcement(Number(m[1]))
+        if (a && S.canSeeAnnouncement(u, a)) S.markRead(u, a) // 宛先でなければ何もしない
       }
     if (changed) S.save()
     return changed
