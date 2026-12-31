@@ -100,8 +100,13 @@
     canSeeQuestion(u, q) &&
     (isAsker(u, q) || isAnswerer(u, q)) &&
     q.status === 'OPEN' &&
-    !!q.first_answered_at &&
+    hasAnswerOrLeft(u, q) &&
     !deptClosed(q)
+  /**
+   * 解決にできるのは回答が 1 つ以上あるとき。ただし質問した人が抜けた・やめた質問は、
+   * 回答がなくても答える側が解決にできる（だれも書き込めず、未回答に残り続けないように。qa.md 5.4）
+   */
+  const hasAnswerOrLeft = (u, q) => !!q.first_answered_at || (isAnswerer(u, q) && !askerCanSee(q))
   /** 取り下げる：質問した人が、一度も答えてもらう前だけ */
   const canWithdraw = (u, q) =>
     isAsker(u, q) &&
@@ -372,7 +377,7 @@
   }
   function resolve(u, q) {
     if (q.status !== 'OPEN') return { error: 'QUESTION_CLOSED' }
-    if (!q.first_answered_at) return { error: 'NOT_ANSWERED' }
+    if (!hasAnswerOrLeft(u, q)) return { error: 'NOT_ANSWERED' }
     if (!canResolve(u, q)) return { error: 'FORBIDDEN' }
     resolveRow(q, u)
     S.save()
