@@ -5,7 +5,7 @@
  *
  * 色は 3 色だけ：黒（灰色を含む）・紺（--primary）・赤（--urgent）。決まりは画面設計書 1.6。
  * - 紺：押せるもの・選んでいるもの・未読の数
- * - 赤：緊急・中止・使えない・エラー・取り消せない操作だけ
+ * - 赤：緊急・中止・使えない・エラー・取り消せない操作と、カレンダーの日曜だけ
  * - 部門の色は、カレンダーの中だけで使う（js/ui.js の DEPT_COLORS）
  */
 :root {
@@ -1072,7 +1072,7 @@ textarea {
   color: var(--muted);
 }
 .sun {
-  color: var(--muted);
+  color: var(--urgent);
 }
 .sat {
   color: var(--muted);
@@ -1098,7 +1098,7 @@ textarea {
   border-radius: 50%;
 }
 .cal-day.sun .num {
-  color: var(--muted);
+  color: var(--urgent);
 }
 .cal-day.sat .num {
   color: var(--muted);
@@ -1160,6 +1160,9 @@ textarea {
   padding: 4px 0;
   color: var(--text);
   border-left: 1px solid var(--line);
+}
+.wk-day.sun {
+  color: var(--urgent);
 }
 .wk-day.today {
   background: var(--tint);

@@ -189,7 +189,7 @@
       </div>
       ${legend(ctx, list)}
       <div class="week">
-        <div class="wk-head"><div></div>${days.map((d) => `<a class="wk-day ${sameDay(d, ctx.now) ? 'today' : ''}" href="${link(ctx, { view: 'month', d: dateOnly(d) })}">${WEEKDAYS[d.getDay()]}<br><b>${d.getDate()}</b></a>`).join('')}</div>
+        <div class="wk-head"><div></div>${days.map((d) => `<a class="wk-day ${sameDay(d, ctx.now) ? 'today' : ''} ${d.getDay() === 0 ? 'sun' : ''}" href="${link(ctx, { view: 'month', d: dateOnly(d) })}">${WEEKDAYS[d.getDay()]}<br><b>${d.getDate()}</b></a>`).join('')}</div>
         ${multi.length ? `<div class="wk-multi"><div class="wk-label">複数日</div>${bands}</div>` : ''}
         <div class="wk-body"><div class="wk-hours">${hours}</div>${cols}</div>
       </div>
