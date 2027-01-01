@@ -49,6 +49,7 @@
     if (S.hasRole(u, 'COACH') || S.isOffice(u)) {
       const sent = S.db()
         .announcements.filter((a) => a.sender_id === u.id && now - new Date(a.created_at) < 7 * DAY)
+        .filter((a) => !S.isClosedDept(a.department_id)) // 閉鎖した部門の連絡は、既読を数えない
         .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
         .slice(0, 3) // 新しい順に 3 件まで（announcement.md 5.10）
       if (sent.length) {

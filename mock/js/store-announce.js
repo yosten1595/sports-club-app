@@ -37,13 +37,21 @@
   /** 送れる宛先：指導者は自分が指導者の部門、事務局は全体と全部門（null は全体） */
   const sendableScopes = (u) => S.creatableScopes(u)
   const canSendTo = (u, deptId) => sendableScopes(u).includes(deptId)
-  /** 既読の状況を見る・再通知する：事務局と、部門の連絡ならその部門の指導者（送った人に限らない） */
+  /**
+   * 既読の状況を見る・再通知する：事務局と、部門の連絡ならその部門の指導者（送った人に限らない）。
+   * 閉鎖した部門の連絡は、宛先の人がもう開けないので数えない（announcement.md 5.11）
+   */
   const canSeeReadStatus = (u, a) =>
-    S.isOffice(u) || (a.department_id != null && S.hasRole(u, 'COACH', a.department_id))
+    !S.isClosedDept(a.department_id) &&
+    (S.isOffice(u) || (a.department_id != null && S.hasRole(u, 'COACH', a.department_id)))
+  /** 部門の閉鎖の連絡か（閉鎖の処理の中で、閉鎖と同じ日時で作る） */
+  const isClosingNotice = (a) =>
+    S.isClosedDept(a.department_id) && S.department(a.department_id).closed_at === a.created_at
   /** 直す：送った人で、今もその連絡を送れる人 */
   const canEdit = (u, a) => a.sender_id === u.id && canSendTo(u, a.department_id)
-  /** 写真を消す：送った人（直すとき）と、事務局（ほかの人の連絡も） */
-  const canDeleteImage = (u, a) => S.isOffice(u) || canEdit(u, a)
+  /** 写真を消す：送った人（直すとき）と、事務局（ほかの人の連絡も）。閉鎖した部門の連絡は消せない */
+  const canDeleteImage = (u, a) =>
+    !S.isClosedDept(a.department_id) && (S.isOffice(u) || canEdit(u, a))
 
   /** 送った人の名前：「鈴木 一郎（指導者）」。やめた人は「（退会した人）」 */
   function senderLabel(a) {
@@ -81,6 +89,7 @@
       .filter((a) => {
         const r = S.myRecipient(u, a.id)
         const unread = r && !r.read_at
+        if (S.isClosedDept(a.department_id)) return true // 記録は、送った人・既読に関係なく全部出す
         if (filter === 'mine') return a.sender_id === u.id
         if (a.is_urgent && unread) return false
         if (filter === 'unread') return unread
@@ -194,7 +203,7 @@
    */
   function edit(a, f, u) {
     const sender = canEdit(u, a)
-    if (!sender && !S.isOffice(u)) return false
+    if (!sender && !canDeleteImage(u, a)) return false
     let changed = false
     if (sender && !isEventChange(a)) {
       if (f.title !== a.title || f.body !== a.body) changed = true
@@ -224,6 +233,7 @@
   /** 送れる期間：中止でなく、終わりの日の 23:59 まで。部門の予定はその部門の指導者と事務局、全体の予定は事務局 */
   function canContactParticipants(u, ev, now) {
     if (!S.canManageEvent(u, ev) || ev.canceled_at) return false
+    if (S.isClosedDept(ev.department_id)) return false
     return (now || new Date()) < addDays(startOfDay(ev.ends_at), 1)
   }
 
@@ -298,6 +308,7 @@
     canSeeReadStatus,
     canEdit,
     canDeleteImage,
+    isClosingNotice,
     senderLabel,
     listAnnouncements,
     urgentUnread,

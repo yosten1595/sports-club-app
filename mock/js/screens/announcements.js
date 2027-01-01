@@ -21,7 +21,18 @@
     `${deptId == null ? '会員全員' : S.department(deptId).name}の ${n} 人`
 
   // ---- SCR-20 連絡の一覧 ----
+  /** 閉鎖した部門の記録：新しい順に出すだけ（送る・絞り込み・既読の数は出さない。UC-ANN-06） */
+  function recordList(ctx) {
+    const items = S.listAnnouncements(ctx.user, ctx.scope, '')
+    return (
+      UI.recordHead(ctx.record, 'announcements') +
+      (items.map((a) => UI.announcementCard(ctx, a)).join('') ||
+        '<div class="empty-line">連絡はありません</div>')
+    )
+  }
+
   function list(ctx) {
+    if (ctx.record) return recordList(ctx)
     const u = ctx.user
     const sendable = S.sendableScopes(u).length > 0
     const f = ctx.query.f === 'unread' ? 'unread' : ctx.query.f === 'mine' && sendable ? 'mine' : ''
@@ -85,8 +96,9 @@
     const parts = []
     const action = a.event_action ? S.ACTION_LABELS[a.event_action] : ''
     const imgs = S.images(a)
-    const office = S.isOffice(u)
+    const canDelete = S.isOffice(u) && S.canDeleteImage(u, a)
 
+    parts.push(UI.closedBanner(a.department_id))
     parts.push(`
       <div class="detail-head ann-head ${a.is_urgent ? 'urgent' : ''}">
         <div class="card-top">
@@ -119,13 +131,21 @@
         `<div class="photos ann-photos">${imgs
           .map(
             (i) =>
-              `<div class="photo-wrap">${UI.photoButton(i.label, i.id)}${office ? `<button type="button" class="photo-menu" data-action="ann-photo-menu" data-id="${a.id}" data-img="${i.id}" aria-label="写真「${esc(i.label)}」のメニュー">⋯</button>` : ''}</div>`,
+              `<div class="photo-wrap">${UI.photoButton(i.label, i.id)}${canDelete ? `<button type="button" class="photo-menu" data-action="ann-photo-menu" data-id="${a.id}" data-img="${i.id}" aria-label="写真「${esc(i.label)}」のメニュー">⋯</button>` : ''}</div>`,
           )
           .join('')}</div><div class="muted small">写真を押すと拡大します</div>`,
       )
     }
 
     if (S.canSeeReadStatus(u, a)) parts.push(readStatusSection(ctx, a))
+    else if (S.canReadRecords(u, a.department_id))
+      parts.push(
+        `<div class="muted small section">${
+          S.isClosingNotice(a)
+            ? '閉鎖の連絡は、宛先の人が開けないため既読を数えません'
+            : '部門の閉鎖で宛先の人が開けなくなったため、既読の状況は出しません'
+        }</div>`,
+      )
     return parts.join('')
   }
 
@@ -186,7 +206,7 @@
   App.action('ann-photo-menu', (el) => {
     const u = S.currentUser()
     const a = S.announcement(Number(el.dataset.id))
-    if (!a || !S.isOffice(u)) return
+    if (!a || !S.canDeleteImage(u, a)) return
     const sender = S.user(a.sender_id)
     UI.dialog({
       title: 'この写真を消す',
@@ -445,6 +465,6 @@
     )
   })
 
-  App.route('/announcements', { title: '連絡', scope: true, render: list })
+  App.route('/announcements', { title: '連絡', scope: true, records: true, render: list })
   App.route('/announcements/:id', { title: '連絡', back: true, render: detail })
 })(window)

@@ -45,6 +45,12 @@
     return `${d.getMonth() + 1}/${d.getDate()}(${WEEKDAYS[d.getDay()]})`
   }
 
+  /** 2026/03/31 */
+  function ymd(iso) {
+    const d = new Date(iso)
+    return `${d.getFullYear()}/${pad(d.getMonth() + 1)}/${pad(d.getDate())}`
+  }
+
   /** 17:00 */
   function hm(iso) {
     const d = new Date(iso)
@@ -106,6 +112,7 @@
     at,
     sameDay,
     md,
+    ymd,
     hm,
     mdhm,
     relDay,

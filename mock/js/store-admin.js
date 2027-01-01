@@ -739,6 +739,9 @@
       addM(c, 'STUDENT', 380)
       for (const g of guardiansOf(c.id)) addM(user(g), 'GUARDIAN', 380)
     }
+    const studentsT = d.memberships
+      .filter((m) => m.department_id === tt.id && m.role === 'STUDENT')
+      .map((m) => m.user_id)
     // 過去の練習（閉鎖までの 8 週）と、閉鎖のときに中止にした予定（閉鎖の後の 2 回）
     let evId = d.events.reduce((m, r) => Math.max(m, r.id), 0) + 1
     for (let w = -8; w <= 1; w++) {
@@ -760,6 +763,19 @@
         canceled_at: w > 0 || day > closedAt ? closedAt.toISOString() : null,
         note: null,
       })
+      // 行った練習の出欠：1 人目は出席、2 人目は 3 回に 1 回欠席
+      if (day < closedAt)
+        studentsT.forEach((id, i) =>
+          d.attendances.push({
+            id: d.attendances.reduce((m, r) => Math.max(m, r.id), 0) + 1,
+            event_id: evId - 1,
+            user_id: id,
+            status: i === 1 && w % 3 === 0 ? 'ABSENT' : 'PRESENT',
+            memo: null,
+            answered_by: guardiansOf(id)[0] || id,
+            answered_at: at(addDays(day, -1), 20, 0),
+          }),
+        )
     }
     // 過去の連絡と、閉鎖の連絡
     let aId = d.announcements.reduce((m, r) => Math.max(m, r.id), 0) + 1
@@ -797,6 +813,60 @@
       `卓球部門は ${md(closedAt)} で活動を終了しました。これまでありがとうございました。`,
       closedAt.toISOString(),
     )
+    // 過去の質問（解決したもの・答えないまま閉鎖したもの）と、解決した質問から作った Q&A
+    const askQ = (asker, posts, resolved) => {
+      const nextOf = (rows) => rows.reduce((m, r) => Math.max(m, r.id), 0) + 1
+      const last = posts[posts.length - 1]
+      const answer = posts.find(([by]) => by.id !== asker.id)
+      const q = {
+        id: nextOf(d.questions),
+        department_id: tt.id,
+        asked_by: asker.id,
+        status: resolved ? 'RESOLVED' : 'OPEN',
+        last_post_side: last[0].id === asker.id ? 'ASKER' : 'ANSWERER',
+        last_posted_at: last[2],
+        first_answered_at: answer ? answer[2] : null,
+        resolved_by: resolved ? asker.id : null,
+        resolved_at: resolved ? last[2] : null,
+        withdrawn_at: null,
+        created_at: posts[0][2],
+      }
+      d.questions.push(q)
+      for (const [by, body, when] of posts)
+        d.question_posts.push({
+          id: nextOf(d.question_posts),
+          question_id: q.id,
+          author_id: by.id,
+          side: by.id === asker.id ? 'ASKER' : 'ANSWERER',
+          body,
+          created_at: when,
+          edited_at: null,
+        })
+      return q
+    }
+    const askerT = user(guardiansOf(studentsT[0])[0])
+    const racketQ = askQ(
+      askerT,
+      [
+        [askerT, 'ラケットは自分で用意しますか？', ago(310 * DAY)],
+        [coachT, '最初はクラブのラケットを貸し出します。', ago(309 * DAY)],
+        [askerT, 'ありがとうございます。助かります。', ago(309 * DAY - 2 * 60 * 60 * 1000)],
+      ],
+      true,
+    )
+    askQ(askerT, [[askerT, '来月の大会の申し込みは、いつまでですか？', ago(272 * DAY)]], false)
+    d.faqs.push({
+      id: d.faqs.reduce((m, r) => Math.max(m, r.id), 0) + 1,
+      department_id: tt.id,
+      source_question_id: racketQ.id,
+      question: 'ラケットは自分で用意しますか？',
+      answer: '最初はクラブのラケットを貸し出します。',
+      published: true,
+      sort_order: 0,
+      created_by: coachT.id,
+      created_at: ago(305 * DAY),
+      updated_at: ago(305 * DAY),
+    })
 
     // 招待 5 件：未登録・メールを送れなかった・期限切れ・登録済み・取り消し
     const soccerGuardian = d.memberships

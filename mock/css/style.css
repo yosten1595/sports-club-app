@@ -2723,3 +2723,19 @@ button.user-main:hover {
   position: static;
   flex: none;
 }
+
+/* 閉鎖した部門の記録（UI.recordHead・UI.closedBanner） */
+.record-head {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  margin-bottom: 16px;
+}
+.record-title {
+  margin: 0;
+  font-size: 1.25rem;
+}
+.closed-banner {
+  background: #e9ecef;
+  color: var(--text);
+}

@@ -24,7 +24,8 @@
     const canceled = !!ev.canceled_at
     const manage = S.canManageEvent(u, ev)
     const editable = S.canEditEvent(u, ev, now)
-    const parts = []
+    const closed = S.isClosedDept(ev.department_id)
+    const parts = [UI.closedBanner(ev.department_id)]
 
     if (canceled) parts.push('<div class="banner canceled-banner">この予定は中止になりました</div>')
     parts.push(`
@@ -74,7 +75,7 @@
         ${participants}
       </div>`)
       parts.push(`<div class="section">${btns.join('')}</div>`)
-    } else if (manage && S.ended(ev, now)) {
+    } else if (manage && !closed && S.ended(ev, now)) {
       parts.push(
         `<div class="muted small section">終わった予定は、変える・中止することができません（記録として残します）。${participants ? '終わりの日のうちは、参加者に連絡できます。' : ''}</div>`,
       )

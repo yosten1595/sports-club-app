@@ -43,7 +43,7 @@
       : S.isOffice(u)
   /** 側は「書いた人が質問した人か」で決める（ロールでは決めない。指導者で保護者の人がいるため） */
   const isAnswerer = (u, q) => !isAsker(u, q) && answererRole(u, q)
-  const deptClosed = (q) => q.department_id != null && !!S.department(q.department_id).closed_at
+  const deptClosed = (q) => S.isClosedDept(q.department_id)
 
   /** 質問した人が今も見られるか（部門の質問は、今その部門の保護者のときだけ。qa.md 5.3） */
   function askerCanSee(q) {
@@ -55,6 +55,7 @@
   function askerLeftLabel(q) {
     const a = S.user(q.asked_by)
     if (!a || a.deleted_at) return '（退会した人）'
+    if (deptClosed(q)) return '' // 部門ごと閉鎖したので、「抜けた」とは出さない
     if (!askerCanSee(q)) return '（部門を抜けました）'
     return ''
   }
@@ -65,8 +66,9 @@
    */
   function canSeeQuestion(u, q) {
     if (S.isChild(u)) return false
+    if (S.canReadRecords(u, q.department_id)) return true // 閉鎖した部門も、事務局は読むだけできる
     if (isAsker(u, q)) return askerCanSee(q)
-    if (S.isOffice(u)) return true // 閉鎖した部門も読むだけはできる
+    if (S.isOffice(u)) return true
     return q.department_id != null && S.hasRole(u, 'COACH', q.department_id)
   }
 
@@ -262,6 +264,13 @@
     )
     return sortByState(list, state)
   }
+  /** 閉鎖した部門の質問（記録）：状態で分けず、新しい順に全部。取り下げは受付と同じく出さない（UC-QA-08） */
+  const recordQuestions = (u, deptId) =>
+    S.canReadRecords(u, deptId)
+      ? db()
+          .questions.filter((q) => q.department_id === deptId && q.status !== 'WITHDRAWN')
+          .sort(newest)
+      : []
   /** 問い合わせ受付（事務局だけ） */
   const officeInbox = (u, state) =>
     S.isOffice(u)
@@ -446,26 +455,29 @@
   const faq = (id) => db().faqs.find((x) => x.id === id) || null
   /** 見られる範囲：全体は子ども以外の在籍中の大人、部門は事務局とその部門の人（生徒を除く） */
   const canSeeFaqScope = (u, deptId) =>
-    !S.isChild(u) && (deptId == null || S.visibleDeptIds(u).includes(deptId))
-  /** 作る・直す：全体は事務局、部門は事務局とその部門の指導者 */
+    !S.isChild(u) &&
+    (deptId == null || S.visibleDeptIds(u).includes(deptId) || S.canReadRecords(u, deptId))
+  /** 作る・直す：全体は事務局、部門は事務局とその部門の指導者。閉鎖した部門は、だれも変えられない */
   const canEditFaqScope = (u, deptId) =>
-    deptId == null ? S.isOffice(u) : S.isOffice(u) || S.hasRole(u, 'COACH', deptId)
+    !S.isClosedDept(deptId) && (S.isOffice(u) || (deptId != null && S.hasRole(u, 'COACH', deptId)))
+  /** 下書きを読める：編集できる人と、閉鎖した部門の記録を読む事務局 */
+  const canReadDraft = (u, deptId) => canEditFaqScope(u, deptId) || S.canReadRecords(u, deptId)
   const editableFaqScopes = (u) => {
     if (S.isOffice(u)) return [null, ...S.activeDepartments().map((d) => d.id)]
     return inboxDeptIds(u)
   }
-  /** 範囲の Q&A。下書きは編集できる人だけ。並び順、同じなら古い順 */
+  /** 範囲の Q&A。下書きは編集できる人（と、記録を読む事務局）だけ。並び順、同じなら古い順 */
   function faqsIn(u, deptId) {
     if (!canSeeFaqScope(u, deptId)) return []
-    const edit = canEditFaqScope(u, deptId)
+    const draft = canReadDraft(u, deptId)
     return db()
-      .faqs.filter((x) => x.department_id === deptId && (x.published || edit))
+      .faqs.filter((x) => x.department_id === deptId && (x.published || draft))
       .sort(
         (a, b) => a.sort_order - b.sort_order || new Date(a.created_at) - new Date(b.created_at),
       )
   }
   const canSeeFaq = (u, x) =>
-    canSeeFaqScope(u, x.department_id) && (x.published || canEditFaqScope(u, x.department_id))
+    canSeeFaqScope(u, x.department_id) && (x.published || canReadDraft(u, x.department_id))
   /** その質問から作った Q&A（答える側にだけ「Q&A に載せました」と出す） */
   const faqsFromQuestion = (q) => db().faqs.filter((x) => x.source_question_id === q.id)
   /** Q&A に載せる：答える側で、回答のある質問（回答済み・解決） */
@@ -587,6 +599,7 @@
     inboxDeptIds,
     canUseInbox,
     inbox,
+    recordQuestions,
     officeInbox,
     waitingCounts,
     validatePost,
