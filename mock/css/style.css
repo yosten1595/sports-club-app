@@ -416,6 +416,10 @@ textarea {
   font-size: 0.8125rem;
   color: var(--muted);
 }
+.att-again {
+  color: var(--primary);
+  font-weight: 700;
+}
 .att-note {
   font-size: 0.8125rem;
   color: var(--text);

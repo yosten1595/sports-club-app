@@ -1,7 +1,7 @@
 /*
  * 画面の切り替え（ハッシュ #/... のルーター）・ログイン・デモ用の切り替え
  * 画面は App.route(path, 定義) で足す。定義：
- *   title   … ヘッダーの画面名
+ *   title   … ヘッダーの画面名（ロールで変えるときは (user) => 画面名）
  *   allow   … (user) => 見られるか。見られなければ 404（画面があることも知らせない。画面設計書 1.3）
  *   render  … (ctx) => HTML。ctx = { user, params, query, scope, now, path }
  *   scope   … ヘッダーに範囲の切り替えを出すか
@@ -9,6 +9,7 @@
  *   back    … ヘッダーに「←」を出すか
  *   public  … ログインしなくても開けるか（ログイン中に開くとホームへ移す）
  *   anyone  … public の画面を、ログイン中でもそのまま開く（招待からの登録）
+ * ctx.menuHref(href) … メニューのリンク。行き先に範囲の切り替えがあれば、今の範囲を付ける
  * ボタンの動きは data-action="名前" と App.action(名前, (el, e) => …) で結び付ける。
  */
 ;(function (root) {
@@ -45,6 +46,16 @@
   function go(hash) {
     if (location.hash === hash) render()
     else location.hash = hash
+  }
+
+  // ---- 範囲を、メニューで移った先にも引き継ぐ（calendar-contacts.md 5.1） ----
+  // 範囲の切り替えがない画面（予定の詳細など）をはさんでも続くように、最後に開いた範囲を覚えておく
+  let lastScope = { userId: null, scope: 'all' }
+  function menuHref(user, href) {
+    const target = routes.find((r) => r.re.test(href.slice(1)))
+    if (!user || !target || !target.scope || !S.showsScope(user)) return href
+    const scope = lastScope.userId === user.id ? S.normalizeScope(user, lastScope.scope) : 'all'
+    return scope === 'all' ? href : `${href}?scope=${scope}`
   }
 
   /** 今の URL のクエリを書き換えて開き直す（範囲の切り替えで使う） */
@@ -124,6 +135,11 @@
       } else hiddenScope = true
     }
 
+    // 閉鎖した部門の記録と 404 は、ふだんの範囲ではないので覚えない
+    if (user && allowed && found.scope && !ctx.record && !hiddenScope)
+      lastScope = { userId: user.id, scope: ctx.scope }
+    ctx.menuHref = (href) => menuHref(user, href)
+
     let html
     let title
     let shown = false // 画面を出せたか（404 でないか）
@@ -138,8 +154,8 @@
       } else {
         // 予定・連絡・質問・トークなどを開いたら、その画面についての通知も既読にする（ベルの数より先に）
         if (user) S.readNotificationsAt(user, path)
-        html = found.public ? body : UI.shell(ctx, found, body)
-        title = found.title
+        title = typeof found.title === 'function' ? found.title(user) : found.title
+        html = found.public ? body : UI.shell(ctx, { ...found, title }, body)
         shown = true
       }
     } else {

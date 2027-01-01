@@ -19,7 +19,7 @@
     const scope = ctx.scope
     const parts = []
 
-    if (S.isOffice(u)) parts.push(officeToggle('home'))
+    if (S.isOffice(u)) parts.push(officeToggle(ctx, 'home'))
 
     // 1. 未読の緊急連絡（範囲に関係なく、いちばん上）
     const urgent = S.unreadAnnouncements(u).filter((a) => a.is_urgent)
@@ -96,10 +96,10 @@
   /** 範囲の名前：全体 / サッカー */
   const scopeName = (deptId) => (deptId == null ? '全体' : S.department(deptId).short)
 
-  function officeToggle(active) {
+  function officeToggle(ctx, active) {
     return `<div class="segmented" role="tablist">
       <a role="tab" class="${active === 'admin' ? 'on' : ''}" href="#/admin">全体の状況</a>
-      <a role="tab" class="${active === 'home' ? 'on' : ''}" href="#/home">自分のホーム</a>
+      <a role="tab" class="${active === 'home' ? 'on' : ''}" href="${ctx.menuHref('#/home')}">自分のホーム</a>
     </div>`
   }
 
@@ -293,7 +293,7 @@
     }
 
     return `
-      ${officeToggle('admin')}
+      ${officeToggle(ctx, 'admin')}
       <div class="dash-time">${md(now.toISOString())} ${hm(now.toISOString())} 時点 <button class="btn-sub" data-action="refresh">更新</button></div>
       ${top.join('')}
       <div class="dash-grid"><div>${left.join('')}</div><div>${right.join('')}</div></div>`
