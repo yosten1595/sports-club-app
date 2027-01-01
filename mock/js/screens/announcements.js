@@ -7,7 +7,7 @@
 ;(function (root) {
   'use strict'
 
-  const { esc, mdhm } = root.U
+  const { esc, icon, mdhm } = root.U
   const S = root.Store
   const UI = root.UI
   const App = root.App
@@ -102,7 +102,7 @@
     parts.push(`
       <div class="detail-head ann-head ${a.is_urgent ? 'urgent' : ''}">
         <div class="card-top">
-          ${a.is_urgent ? '<span class="badge badge-urgent">🔴 緊急</span>' : ''}
+          ${a.is_urgent ? '<span class="badge badge-urgent">緊急</span>' : ''}
           ${UI.scopeBadge(a.department_id)}
           ${action ? `<span class="badge badge-action">${esc(action)}</span>` : ''}
           ${S.canEdit(u, a) ? `<button class="btn-sub btn-small push-right" data-action="ann-edit" data-id="${a.id}">編集</button>` : ''}
@@ -120,7 +120,7 @@
         <a class="card card-link ann-event" href="#/events/${ev.id}">
           <div class="card-top">${UI.scopeBadge(ev.department_id)}${ev.canceled_at ? '<span class="badge badge-canceled">中止</span>' : ''}<b>${esc(ev.title)}</b></div>
           <div class="when">${esc(S.eventWhen(ev))}</div>
-          ${ev.canceled_at ? '' : `<div class="place ${ev.place_mode === 'RAIN' ? 'rain' : ''}">${ev.place_mode === 'RAIN' ? '☂ 雨天時の場所' : '📍 今の場所'}：${esc(p ? p.name : '')}</div>`}
+          ${ev.canceled_at ? '' : `<div class="place ${ev.place_mode === 'RAIN' ? 'rain' : ''}">${ev.place_mode === 'RAIN' ? `${icon('umbrella')}雨天時の場所` : '今の場所'}：${esc(p ? p.name : '')}</div>`}
           <div class="more-link">予定を見る →</div>
         </a>`)
     }
@@ -234,7 +234,7 @@
   const actions = (label) =>
     `<div class="form-actions"><button type="button" class="btn-sub" data-modal="close">キャンセル</button><button class="btn-main" type="submit">${esc(label)}</button></div>`
   const photoNote = (verb) =>
-    `<div class="field"><span class="field-label">写真（4 枚まで）</span><div class="muted small">📷 写真を${verb}操作は、プロトタイプでは省略しています</div></div>`
+    `<div class="field"><span class="field-label">写真（4 枚まで）</span><div class="muted small">写真を${verb}操作は、プロトタイプでは省略しています</div></div>`
 
   /** 「＋ 連絡」：宛先の最初の値は、範囲で選んでいる部門（なければ自分の最初の部門） */
   function openNew(deptQuery) {
@@ -265,7 +265,7 @@
   function fields(v) {
     return `
       <div class="field">
-        <label class="check"><input type="checkbox" name="urgent" ${v.urgent ? 'checked' : ''}> 🔴 緊急（通知の設定に関係なく届きます）</label>
+        <label class="check"><input type="checkbox" name="urgent" ${v.urgent ? 'checked' : ''}> 緊急（通知の設定に関係なく届きます）</label>
       </div>
       <label class="field">題名（100 文字まで）<input name="title" value="${esc(v.title)}"><span class="field-error" data-for="title"></span></label>
       <label class="field">本文（2000 文字まで）<textarea name="body" rows="7">${esc(v.body)}</textarea><span class="field-error" data-for="body"></span></label>`
@@ -335,7 +335,7 @@
       body: `
         <form class="form ann-form" data-form="ann-edit" data-id="${a.id}" novalidate>
           <div class="field"><span class="field-label">宛先</span><div class="fixed">${UI.scopeBadge(a.department_id)} ${a.event_action ? `<span class="badge badge-action">${esc(S.ACTION_LABELS[a.event_action])}</span>` : ''}<span class="muted">（送ったあとは変えられません）</span></div></div>
-          <div class="field"><span class="field-label">緊急</span><div class="fixed">${a.is_urgent ? '🔴 緊急' : '緊急ではない'} <span class="muted">（変えられません）</span></div></div>
+          <div class="field"><span class="field-label">緊急</span><div class="fixed">${a.is_urgent ? '緊急' : '緊急ではない'} <span class="muted">（変えられません）</span></div></div>
           ${
             eventChange
               ? `<div class="notice">予定の変更の連絡は、自動で作った文なので、題名・本文を直せません。写真だけを直せます。</div>
@@ -346,7 +346,7 @@
           }
           <div class="field"><span class="field-label">写真（${imgs.length} / 4 枚）</span>
             ${imgs.length ? `<div class="photos">${imgs.map((i) => `<label class="photo-del">${UI.photoThumb(i.label, i.id)}<span><input type="checkbox" name="del" value="${i.id}"> ✕ 消す</span></label>`).join('')}</div>` : '<div class="muted small">写真はありません</div>'}
-            <div class="muted small">📷 写真を足す操作は、プロトタイプでは省略しています</div>
+            <div class="muted small">写真を足す操作は、プロトタイプでは省略しています</div>
           </div>
           <div class="muted small">保存しても、通知は送り直しません。</div>
           ${actions('保存')}
@@ -390,7 +390,7 @@
           <div class="field"><span class="field-label">予定</span>
             <div class="fixed">${UI.scopeBadge(ev.department_id)} <b>${esc(ev.title)}</b> ${esc(S.eventWhen(ev))}</div>
           </div>
-          <div class="notice">👥 ${who}送る前に、宛先の一覧を確かめます。</div>
+          <div class="notice">${who}送る前に、宛先の一覧を確かめます。</div>
           ${fields({ title: S.participantTitle(ev), body: '', urgent: false })}
           ${photoNote('選ぶ')}
           ${actions('宛先を確かめる')}

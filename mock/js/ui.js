@@ -5,22 +5,23 @@
 ;(function (root) {
   'use strict'
 
-  const { esc, md, ymd, hm, mdhm, relDay, sameDay, startOfDay, DAY } = root.U
+  const { esc, icon, md, ymd, hm, mdhm, relDay, sameDay, startOfDay, DAY } = root.U
   const { dateOnly } = root.MockData
   const S = root.Store
 
-  // 部門の色：部門を作った順に 8 色をくり返す（calendar-contacts.md 5.6）
+  // 部門の色：部門を作った順に 8 色をくり返す（calendar-contacts.md 5.6）。カレンダーの中だけで使う。
+  // どれも落ち着いた色で、白い文字との明るさの比は 4.5 以上（画面設計書 1.6）
   const DEPT_COLORS = [
-    '#1c7ed6',
-    '#e8590c',
-    '#2f9e44',
-    '#9c36b5',
-    '#d6336c',
-    '#0c8599',
-    '#5f3dc4',
-    '#5c940d',
+    '#3d6294',
+    '#96592f',
+    '#4a7052',
+    '#75507f',
+    '#8f4a5c',
+    '#2f6f78',
+    '#6b6a35',
+    '#5b6672',
   ]
-  const CLUB_COLOR = '#b8860b'
+  const CLUB_COLOR = '#1d2329'
 
   function deptColor(deptId) {
     if (deptId == null) return CLUB_COLOR
@@ -30,13 +31,13 @@
     return DEPT_COLORS[ids.indexOf(deptId) % DEPT_COLORS.length]
   }
 
-  /** 範囲の印：[★全体] / [サッカー] / [卓球（閉鎖）] */
+  /** 範囲の印：[全体] / [サッカー] / [卓球（閉鎖）]。色は付けず、文字で分ける */
   function scopeBadge(deptId) {
     const label =
       deptId == null
-        ? '★全体'
+        ? '全体'
         : `${S.department(deptId).short}${S.isClosedDept(deptId) ? '（閉鎖）' : ''}`
-    return `<span class="badge" style="background:${deptColor(deptId)}">${esc(label)}</span>`
+    return `<span class="badge ${deptId == null ? 'badge-club' : ''}">${esc(label)}</span>`
   }
 
   // ---- 閉鎖した部門の記録（calendar-contacts.md 5.8） ----
@@ -79,29 +80,29 @@
   function tabsFor(u) {
     if (S.isOffice(u)) {
       return [
-        { href: '#/admin', icon: '📊', label: '全体の状況', match: ['/admin', '/home'] },
-        { href: '#/calendar', icon: '📅', label: 'カレンダー' },
-        { href: '#/announcements', icon: '📢', label: '連絡' },
-        { href: '#/talk', icon: '💬', label: 'トーク' },
-        { href: '#/more', icon: '🛠', label: '管理' },
+        { href: '#/admin', icon: 'board', label: '全体の状況', match: ['/admin', '/home'] },
+        { href: '#/calendar', icon: 'calendar', label: 'カレンダー' },
+        { href: '#/announcements', icon: 'announce', label: '連絡' },
+        { href: '#/talk', icon: 'talk', label: 'トーク' },
+        { href: '#/more', icon: 'menu', label: '管理' },
       ]
     }
     if (S.isChild(u)) {
       return [
-        { href: '#/', icon: '🏠', label: 'ホーム' },
-        { href: '#/calendar', icon: '📅', label: 'カレンダー' },
-        { href: '#/announcements', icon: '📢', label: '連絡' },
-        { href: '#/contacts', icon: '📞', label: '連絡先' },
+        { href: '#/', icon: 'home', label: 'ホーム' },
+        { href: '#/calendar', icon: 'calendar', label: 'カレンダー' },
+        { href: '#/announcements', icon: 'announce', label: '連絡' },
+        { href: '#/contacts', icon: 'phone', label: '連絡先' },
       ]
     }
     const tabs = [
-      { href: '#/', icon: '🏠', label: 'ホーム' },
-      { href: '#/calendar', icon: '📅', label: 'カレンダー' },
-      { href: '#/announcements', icon: '📢', label: '連絡' },
+      { href: '#/', icon: 'home', label: 'ホーム' },
+      { href: '#/calendar', icon: 'calendar', label: 'カレンダー' },
+      { href: '#/announcements', icon: 'announce', label: '連絡' },
     ]
     // トークは、事務局と指導者・保護者だけ（子ども・部門なしの会員は使わない。message.md 5.2）
-    if (S.canTalk(u)) tabs.push({ href: '#/talk', icon: '💬', label: 'トーク' })
-    tabs.push({ href: '#/more', icon: '≡', label: 'その他' })
+    if (S.canTalk(u)) tabs.push({ href: '#/talk', icon: 'talk', label: 'トーク' })
+    tabs.push({ href: '#/more', icon: 'menu', label: 'その他' })
     return tabs
   }
 
@@ -115,27 +116,27 @@
       groups.push({
         title: '管理',
         items: [
-          ['#/admin/departments', '🏢', 'クラブと部門'],
-          ['#/places', '🏟', '施設'],
-          ['#/admin/users', '👥', 'ユーザー'],
-          ['#/admin/invitations', '✉', '招待'],
-          ['#/admin/role-logs', '📝', '権限変更の記録'],
-          ['#/admin/groups', '👪', 'グループ'],
-          ['#/admin/reports', '🚩', '通報'],
-          ['#/admin/notification-failures', '⚠', '送れなかった通知'],
+          ['#/admin/departments', 'building', 'クラブと部門'],
+          ['#/places', 'place', '施設'],
+          ['#/admin/users', 'users', 'ユーザー'],
+          ['#/admin/invitations', 'mail', '招待'],
+          ['#/admin/role-logs', 'record', '権限変更の記録'],
+          ['#/admin/groups', 'talk', 'グループ'],
+          ['#/admin/reports', 'flag', '通報'],
+          ['#/admin/notification-failures', 'warn', '送れなかった通知'],
         ],
       })
     }
     const items = []
-    if (office) items.push(['#/qa', '❓', '質問・問い合わせ・Q&A'])
-    else if (S.showsScope(u)) items.push(['#/qa', '❓', '質問・Q&A'])
-    else items.push(['#/qa', '❓', '問い合わせ・Q&A'])
-    items.push(['#/contacts', '📞', '連絡先'])
-    if (coach) items.push(['#/roster', '📋', '名簿'])
-    if (coach && !office) items.push(['#/places', '🏟', '施設'])
+    if (office) items.push(['#/qa', 'question', '質問・問い合わせ・Q&A'])
+    else if (S.showsScope(u)) items.push(['#/qa', 'question', '質問・Q&A'])
+    else items.push(['#/qa', 'question', '問い合わせ・Q&A'])
+    items.push(['#/contacts', 'phone', '連絡先'])
+    if (coach) items.push(['#/roster', 'record', '名簿'])
+    if (coach && !office) items.push(['#/places', 'place', '施設'])
     if (hasKids || (!S.showsScope(u) && !office))
-      items.push(['#/settings/children', '🧒', '子どものアカウント'])
-    items.push(['#/settings', '⚙', '設定'])
+      items.push(['#/settings/children', 'user', '子どものアカウント'])
+    items.push(['#/settings', 'gear', '設定'])
     groups.push({ title: office ? 'そのほか' : '', items })
     return groups
   }
@@ -179,7 +180,7 @@
       ? `<button class="icon-btn" data-action="back" aria-label="戻る">←</button>`
       : '<span class="icon-spacer"></span>'
     const childSettings = S.isChild(u)
-      ? `<a class="icon-btn" href="#/settings" aria-label="設定">⚙</a>`
+      ? `<a class="icon-btn" href="#/settings" aria-label="設定">${icon('gear')}</a>`
       : ''
     const count = (t) => {
       if (t.href === '#/announcements' && unread)
@@ -192,7 +193,7 @@
     const tabHtml = tabs
       .map(
         (t) =>
-          `<a class="tab ${isActiveTab(t, ctx.path) ? 'active' : ''}" href="${t.href}"><span class="tab-icon">${t.icon}${count(t)}</span><span class="tab-label">${esc(t.label)}</span></a>`,
+          `<a class="tab ${isActiveTab(t, ctx.path) ? 'active' : ''}" href="${t.href}"><span class="tab-icon">${icon(t.icon)}${count(t)}</span><span class="tab-label">${esc(t.label)}</span></a>`,
       )
       .join('')
     const sideMore = moreItemsFor(u)
@@ -203,8 +204,8 @@
             : '<div class="side-title"></div>') +
           g.items
             .map(
-              ([href, icon, label]) =>
-                `<a class="side-item ${ctx.path === href.slice(1) ? 'active' : ''}" href="${href}"><span class="side-icon">${icon}</span><span class="side-label">${wrapLabel(label)}</span>${href === '#/qa' ? qaCount(u) : ''}</a>`,
+              ([href, name, label]) =>
+                `<a class="side-item ${ctx.path === href.slice(1) ? 'active' : ''}" href="${href}"><span class="side-icon">${icon(name)}</span><span class="side-label">${wrapLabel(label)}</span>${href === '#/qa' ? qaCount(u) : ''}</a>`,
             )
             .join(''),
       )
@@ -212,12 +213,12 @@
     return `
       <div class="layout">
         <nav class="side" aria-label="メニュー">
-          <div class="side-brand">⚽ ${esc(S.db().club_settings.name)}</div>
+          <div class="side-brand">${esc(S.db().club_settings.name)}</div>
           ${tabs
             .filter((t) => t.label !== 'その他' && t.label !== '管理')
             .map(
               (t) =>
-                `<a class="side-item ${isActiveTab(t, ctx.path) ? 'active' : ''}" href="${t.href}"><span class="side-icon">${t.icon}</span><span class="side-label">${wrapLabel(t.label)}</span>${count(t)}</a>`,
+                `<a class="side-item ${isActiveTab(t, ctx.path) ? 'active' : ''}" href="${t.href}"><span class="side-icon">${icon(t.icon)}</span><span class="side-label">${wrapLabel(t.label)}</span>${count(t)}</a>`,
             )
             .join('')}
           ${S.isChild(u) ? '' : sideMore}
@@ -229,7 +230,7 @@
             <div class="header-right">
               ${route.actions ? route.actions(ctx) : ''}
               ${scopeSelect}
-              <a class="icon-btn bell" href="#/notifications" aria-label="通知 未読 ${bell} 件">🔔${bell ? `<span class="bell-count">${bell > 99 ? '99+' : bell}</span>` : ''}</a>
+              <a class="icon-btn bell" href="#/notifications" aria-label="通知 未読 ${bell} 件">${icon('bell')}${bell ? `<span class="bell-count">${bell > 99 ? '99+' : bell}</span>` : ''}</a>
               ${childSettings}
             </div>
           </header>
@@ -272,9 +273,9 @@
     if (ev.place_mode === 'RAIN' && ev.place_rain_id) {
       // 雨天時の場所に切り替えても、もとの通常時の場所を取り消し線で残す（どこから変わったか分かるように）
       const normal = S.place(ev.place_normal_id)
-      return `<div class="place rain">☂ 雨天時の場所：${esc(p.name)}</div><div class="place place-normal">通常の場所：<s>${esc(normal ? normal.name : '')}</s></div>`
+      return `<div class="place rain">${icon('umbrella')}雨天時の場所：${esc(p.name)}</div><div class="place place-normal">通常の場所：<s>${esc(normal ? normal.name : '')}</s></div>`
     }
-    return `<div class="place">📍 ${esc(p ? p.name : '')}</div>`
+    return `<div class="place">${esc(p ? p.name : '')}</div>`
   }
 
   function eventCard(ctx, ev, opts = {}) {
@@ -328,7 +329,7 @@
     const btn = (status, label) =>
       `<button class="att-btn ${a && a.status === status ? `on ${status === 'PRESENT' ? 'present' : 'absent'}` : ''}"
         data-action="answer" data-event="${ev.id}" data-person="${person.id}" data-status="${status}"
-        ${open ? '' : 'disabled'}>${a && a.status === status ? '✔ ' : ''}${label}</button>`
+        ${open ? '' : 'disabled'}>${a && a.status === status ? '✓ ' : ''}${label}</button>`
     let note = ''
     if (a && a.status) {
       const by = S.user(a.answered_by)
@@ -351,15 +352,15 @@
       <a class="card ann-card ${a.is_urgent ? 'urgent' : ''} ${imgs.length ? 'has-photo' : ''}" href="#/announcements/${a.id}">
         ${imgs.length ? `<span class="ann-thumb">${photoThumb(imgs[0].label, imgs[0].id)}</span>` : ''}
         <div class="card-top">
-          ${a.is_urgent ? '<span class="badge badge-urgent">🔴 緊急</span>' : ''}
+          ${a.is_urgent ? '<span class="badge badge-urgent">緊急</span>' : ''}
           ${scopeBadge(a.department_id)}
           ${action ? `<span class="badge badge-action">${esc(action)}</span>` : ''}
-          <span class="card-title-inline">${esc(a.title)}${imgs.length ? ` <span class="muted" aria-label="写真 ${imgs.length} 枚">📷${imgs.length > 1 ? imgs.length : ''}</span>` : ''}</span>
+          <span class="card-title-inline">${esc(a.title)}${imgs.length ? ` <span class="muted" aria-label="写真 ${imgs.length} 枚">${icon('photo')}${imgs.length > 1 ? imgs.length : ''}</span>` : ''}</span>
         </div>
         <div class="card-sub">
           ${esc(S.senderLabel(a))}・${esc(relDay(a.created_at, ctx.now))}
           ${a.edited_at ? '<span class="edited">直しました</span>' : ''}
-          ${unread ? '<span class="unread">● 未読</span>' : ''}
+          ${unread ? '<span class="unread">未読</span>' : ''}
           ${stats ? `<span class="muted">既読 ${stats.read} / ${stats.total}（${Math.round(stats.rate * 100)}%）</span>` : ''}
         </div>
       </a>`
@@ -391,9 +392,9 @@
   // ---- 写真（プロトタイプでは見本の画像） ----
   /** 写真の代わりの見本の画像（SVG）。本番では期限付きの URL の写真を出す */
   function photoThumb(label, seed) {
-    const colors = ['#74c0fc', '#8ce99a', '#ffd43b', '#ffa8a8', '#b197fc', '#66d9e8']
+    const colors = ['#dfe3e7', '#d3d9df', '#e6e8eb', '#cdd4db', '#d9dee3', '#e1e5e8']
     const c = colors[seed % colors.length]
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="160" height="120"><rect width="160" height="120" fill="${c}"/><text x="80" y="66" font-size="18" text-anchor="middle" fill="#212529">📷 ${label}</text></svg>`
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="160" height="120"><rect width="160" height="120" fill="${c}"/><text x="80" y="66" font-size="18" text-anchor="middle" fill="#1d2329">${label}</text></svg>`
     return `<img class="photo" alt="写真：${esc(label)}" src="data:image/svg+xml,${encodeURIComponent(svg)}">`
   }
   /** 押すと拡大する写真（写真の機能定義書 6 章の「写真の表示」） */

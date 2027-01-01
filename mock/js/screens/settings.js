@@ -6,7 +6,7 @@
 ;(function (root) {
   'use strict'
 
-  const { esc, relDay } = root.U
+  const { esc, icon, relDay } = root.U
   const S = root.Store
   const UI = root.UI
   const App = root.App
@@ -38,7 +38,7 @@
   const PW_NOTE =
     '<div class="muted small">8 文字以上で、半角の英字と数字を入れてください（記号も使えます）</div>'
   const passwordFields = () => `
-    <label class="field">新しいパスワード<span class="pw"><input name="password" type="password" autocomplete="new-password"><button type="button" class="icon-btn" data-action="toggle-pw" aria-label="パスワードを表示">👁</button></span>${err('password')}</label>
+    <label class="field">新しいパスワード<span class="pw"><input name="password" type="password" autocomplete="new-password"><button type="button" class="icon-btn" data-action="toggle-pw" aria-label="パスワードを表示">${icon('eye')}</button></span>${err('password')}</label>
     <label class="field">新しいパスワード（確認）<input name="confirm" type="password" autocomplete="new-password">${err('confirm')}</label>
     ${PW_NOTE}`
   // 管理の画面（admin.js）・招待からの登録でも使う
@@ -88,7 +88,7 @@
         <div class="demo-link">（デモ）本番では、ここから先はメールで届きます</div>
         ${
           res.demoToken
-            ? `<a class="btn-sub" href="#/password/reset/${esc(res.demoToken)}">✉ 届いたメールのリンクを開く</a>`
+            ? `<a class="btn-sub" href="#/password/reset/${esc(res.demoToken)}">届いたメールのリンクを開く</a>`
             : '<div class="muted small">登録のないアドレスなので、メールは届きません（画面の文は、登録があるときと同じです）</div>'
         }
       </div>`
@@ -174,7 +174,7 @@
         <h2 class="section-title">携帯番号</h2>
         <div class="card pad">
           <div class="kv"><span>番号</span>${u.phone ? esc(S.formatPhone(u.phone)) : '<span class="muted">登録していません</span>'}</div>
-          <div class="kv"><span>連絡先に載せる</span>${u.phone_public ? '✔ 載せる' : '載せない'}</div>
+          <div class="kv"><span>連絡先に載せる</span>${u.phone_public ? '載せる' : '載せない'}</div>
           <p class="muted small">${esc(where.join('。'))}。</p>
           <div class="btn-row"><button class="btn-sub" data-action="set-phone">携帯番号を直す</button></div>
         </div>
@@ -200,20 +200,20 @@
                   .join('')}</select></label>
                 <div class="muted small">「開くまで 1 件」は、トークを開くまでは 1 件だけ知らせます。「オフ」は、ベルの一覧にも入れません。トークごとにも変えられます（トークの ︙ から）</div></td></tr>`
             : ''
-        return `<tr><th>${T[type].icon} ${esc(T[type].label)}</th><td>${u.email ? box('email', v.email) : '−'}</td><td>${box('push', v.push)}</td></tr>${mode}`
+        return `<tr><th>${esc(T[type].label)}</th><td>${u.email ? box('email', v.email) : '−'}</td><td>${box('push', v.push)}</td></tr>${mode}`
       })
       .join('')
     return `
       <section class="section">
         <h2 class="section-title">通知</h2>
         <div class="card pad">
-          <p class="small">🔴 緊急連絡は、設定に関係なくお知らせします。</p>
+          <p class="small">緊急連絡は、設定に関係なくお知らせします。</p>
           <table class="ntf-table">
             <thead><tr><th>種類</th><th>メール</th><th>Web Push</th></tr></thead>
             <tbody>${rows}</tbody>
           </table>
           ${u.email ? '' : '<p class="muted small">メールアドレスが登録されていないので、メールでは届きません。</p>'}
-          <p class="muted small">止めた種類も、🔔 通知の一覧には入ります。変えるとすぐに保存します。</p>
+          <p class="muted small">止めた種類も、通知の一覧には入ります。変えるとすぐに保存します。</p>
         </div>
       </section>`
   }
@@ -226,10 +226,10 @@
       body = `<div class="notice small">iPhone・iPad では、ホーム画面に追加したアプリから開いたときだけ通知を受け取れます。<br>Safari の下の共有ボタン（□↑）→「ホーム画面に追加」を押し、ホーム画面のアイコンから開いてください。</div>
         <button class="btn-sub" disabled>オンにする</button>`
     } else if (block === 'DENIED') {
-      body = `<div class="notice small">ブラウザの設定で通知が止められています。<br>アドレスバーの左のマーク（🔒 など）→「サイトの設定」→「通知」を「許可」にしてから、もう一度開いてください。</div>
+      body = `<div class="notice small">ブラウザの設定で通知が止められています。<br>アドレスバーの左のマーク（鍵の形など）→「サイトの設定」→「通知」を「許可」にしてから、もう一度開いてください。</div>
         <button class="btn-sub" disabled>オンにする</button>`
     } else {
-      body = `<div class="kv"><span>この端末</span>${on ? '✔ 受け取る' : '受け取らない'}</div>
+      body = `<div class="kv"><span>この端末</span>${on ? '受け取る' : '受け取らない'}</div>
         <button class="${on ? 'btn-sub' : 'btn-main btn-inline'}" data-action="push-toggle">${on ? 'オフにする' : 'オンにする'}</button>`
     }
     return `
@@ -255,8 +255,8 @@
     return `
       <section class="section">
         <div class="menu-list">
-          ${S.canSeeChildren(u) ? '<a class="menu-item" href="#/settings/children"><span>🧒</span>子どものアカウント<span class="chev">›</span></a>' : ''}
-          <button class="menu-item danger-link" data-action="logout"><span>↩</span>ログアウト</button>
+          ${S.canSeeChildren(u) ? `<a class="menu-item" href="#/settings/children"><span>${icon('user')}</span>子どものアカウント<span class="chev">›</span></a>` : ''}
+          <button class="menu-item danger-link" data-action="logout"><span>${icon('logout')}</span>ログアウト</button>
         </div>
       </section>`
   }
@@ -324,7 +324,7 @@
       box.checked = true // 「止める」を押すまでは、オンのまま
       return UI.dialog({
         title: '予定の通知を止めますか？',
-        body: '<p>止めると、当日の中止・場所の変更にも気づきにくくなります（🔔 通知の一覧には残ります）。</p>',
+        body: '<p>止めると、当日の中止・場所の変更にも気づきにくくなります（通知の一覧には残ります）。</p>',
         ok: '止める',
         danger: true,
         onOk: () => {
@@ -487,8 +487,7 @@
         : '',
     render: (ctx) => {
       const list = S.myNotifications(ctx.user, ctx.now)
-      if (!list.length)
-        return '<div class="empty"><div class="empty-big">🔔</div><p>通知はありません</p></div>'
+      if (!list.length) return '<div class="empty"><p>通知はありません</p></div>'
       const T = S.NOTIFICATION_TYPES
       return `
         <div class="ntf-list">
@@ -496,9 +495,9 @@
             .map(
               (n) => `
             <button class="ntf-row ${n.read_at ? '' : 'unread-row'}" data-action="ntf-open" data-id="${n.id}">
-              <span class="ntf-icon" aria-hidden="true">${T[n.type].icon}</span>
+              <span class="ntf-icon" aria-hidden="true">${icon(T[n.type].icon)}</span>
               <span class="ntf-main">
-                <span class="ntf-title">${n.read_at ? '' : '<span class="unread-dot" aria-label="未読">●</span> '}${n.is_urgent ? '<span class="badge badge-urgent">🔴 緊急</span> ' : ''}${esc(n.title)}</span>
+                <span class="ntf-title">${n.read_at ? '' : '<span class="unread-dot" aria-label="未読">●</span> '}${n.is_urgent ? '<span class="badge badge-urgent">緊急</span> ' : ''}${esc(n.title)}</span>
                 ${n.body ? `<span class="ntf-body">${esc(n.body)}</span>` : ''}
                 <span class="ntf-time">${esc(T[n.type].label)}・${esc(relDay(n.created_at, ctx.now))}</span>
               </span>

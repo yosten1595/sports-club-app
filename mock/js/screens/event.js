@@ -5,7 +5,7 @@
 ;(function (root) {
   'use strict'
 
-  const { esc, md, mdhm, addDays, startOfDay } = root.U
+  const { esc, icon, md, mdhm, addDays, startOfDay } = root.U
   const { dateOnly } = root.MockData
   const S = root.Store
   const UI = root.UI
@@ -42,14 +42,14 @@
         '場所',
         placeBlock(ctx, ev, ev.place_normal_id, '通常時', manage) +
           (ev.place_rain_id
-            ? placeBlock(ctx, ev, ev.place_rain_id, '☂ 雨天時', manage)
+            ? placeBlock(ctx, ev, ev.place_rain_id, '雨天時', manage, icon('umbrella'))
             : '<div class="muted small">雨天時の場所は登録されていません</div>'),
       ),
     )
 
     // 参加者に連絡する：中止でなく、終わりの日の 23:59 まで（終わったあとも、その日のうちは送れる。announcement.md 5.13）
     const participants = S.canContactParticipants(u, ev, now)
-      ? `<button class="btn-sub" data-action="ann-participants" data-event="${ev.id}">👥 参加者に連絡する</button>`
+      ? `<button class="btn-sub" data-action="ann-participants" data-event="${ev.id}">参加者に連絡する</button>`
       : ''
     // 操作（変えられる人だけ。終わった予定には出さない）
     if (editable) {
@@ -57,11 +57,11 @@
       if (!canceled) {
         if (ev.place_mode === 'RAIN') {
           btns.push(
-            `<button class="btn-wide" data-action="ev-place" data-id="${ev.id}" data-mode="NORMAL">☀ 通常時の場所に戻す</button>`,
+            `<button class="btn-wide" data-action="ev-place" data-id="${ev.id}" data-mode="NORMAL">通常時の場所に戻す</button>`,
           )
         } else {
           btns.push(
-            `<button class="btn-wide rain-btn" data-action="ev-place" data-id="${ev.id}" data-mode="RAIN" ${ev.place_rain_id ? '' : 'disabled'}>☂ 雨天時の場所に切り替える</button>`,
+            `<button class="btn-wide rain-btn" data-action="ev-place" data-id="${ev.id}" data-mode="RAIN" ${ev.place_rain_id ? '' : 'disabled'}>${icon('umbrella')}雨天時の場所に切り替える</button>`,
           )
           if (!ev.place_rain_id)
             btns.push(
@@ -98,7 +98,7 @@
     return `<section class="section"><h2 class="section-title">${esc(title)}</h2>${body}</section>`
   }
 
-  function placeBlock(ctx, ev, placeId, label, manage) {
+  function placeBlock(ctx, ev, placeId, label, manage, mark = '') {
     const p = S.place(placeId)
     const current = S.currentPlace(ev).id === placeId
     const photos = S.db().place_images.filter((i) => i.place_id === placeId)
@@ -106,9 +106,9 @@
     const statuses = manage ? S.statusesForEvent(placeId, ev.starts_at, ev.ends_at) : []
     return `
       <div class="place-box ${current ? 'current' : ''}">
-        <div class="place-label">${esc(label)}${current ? ' <span class="now-tag">← 今はこちら</span>' : ''}</div>
+        <div class="place-label">${mark}${esc(label)}${current ? ' <span class="now-tag">← 今はこちら</span>' : ''}</div>
         <div class="place-name">${esc(p.name)}${p.retired_at ? '（使用停止）' : ''}</div>
-        <div class="place-addr">${esc(p.address)} <a href="${mapUrl(p.address)}" target="_blank" rel="noopener">🗺 地図で開く</a></div>
+        <div class="place-addr">${esc(p.address)} <a href="${mapUrl(p.address)}" target="_blank" rel="noopener">地図で開く</a></div>
         ${p.note ? `<div class="muted small">${esc(p.note)}</div>` : ''}
         ${photos.length ? `<div class="photos">${photos.map((i) => UI.photoThumb(i.label, i.id)).join('')}</div>` : ''}
         ${statuses.map((s) => `<div class="status-line ${s.stage === 'UNAVAILABLE' ? 'ng' : 'warn'}">${S.statusLabel(s.stage)}：${esc(s.body)}</div>`).join('')}
@@ -150,7 +150,7 @@
         const by = S.user(a.answered_by)
         const byText =
           a.answered_by === t.id ? '本人が回答' : `保護者（${by ? by.name : ''}）が回答`
-        return `<li><b>${esc(t.name)}</b><span class="muted">${esc(byText)} ${mdhm(a.answered_at)}</span>${S.isLate(a, ev) ? '<span class="badge badge-late">期限の後</span>' : ''}${a.memo ? `<div class="memo">📝 ${esc(a.memo)}</div>` : ''}</li>`
+        return `<li><b>${esc(t.name)}</b><span class="muted">${esc(byText)} ${mdhm(a.answered_at)}</span>${S.isLate(a, ev) ? '<span class="badge badge-late">期限の後</span>' : ''}${a.memo ? `<div class="memo">メモ：${esc(a.memo)}</div>` : ''}</li>`
       }
       const g = (key, title, none) =>
         `<details ${key === 'NONE' ? 'open' : ''}><summary>${title}（${groups[key].length}）</summary><ul class="att-list">${groups[key].map((x) => row(x, none)).join('') || '<li class="muted">いません</li>'}</ul></details>`
@@ -167,7 +167,7 @@
 
   // 確認ダイアログの共通の中身：ひとこと（任意）と写真
   const commentField = `<label class="field">ひとこと（任意・500 文字まで）<textarea name="comment" maxlength="500" rows="3"></textarea></label>
-    <div class="muted small">📷 写真を 4 枚まで付けられます（プロトタイプでは省略）</div>`
+    <div class="muted small">写真を 4 枚まで付けられます（プロトタイプでは省略）</div>`
 
   function guard(el) {
     const u = S.currentUser()
@@ -439,7 +439,11 @@
         )
       const opts = places.map((p) => {
         const hits = statusesForDates(p.id, f)
-        const mark = hits.some((h) => h.s.stage === 'UNAVAILABLE') ? '✖ ' : hits.length ? '⚠ ' : ''
+        const mark = hits.some((h) => h.s.stage === 'UNAVAILABLE')
+          ? '【使えない】'
+          : hits.length
+            ? '【一部使えない】'
+            : ''
         return `<option value="${p.id}" ${p.id === current ? 'selected' : ''}>${mark}${esc(p.name)}${p.alias ? `（${esc(p.alias)}）` : ''} ― ${esc(p.address)}</option>`
       })
       select.innerHTML = `<option value="">${name === 'placeRain' ? 'なし' : '選んでください'}</option>${opts.join('')}`
@@ -452,10 +456,10 @@
         [...new Set(list.map((h) => md(`${h.d}T00:00:00`).replace(/\(.\)/, '')))].join('・')
       warn.innerHTML =
         (ng.length
-          ? `<div class="status-line ng">✖ ${f.dates.length > 1 ? `${datesText(ng)} は` : 'この日は'}使えない状況です：${esc(ng[0].s.body)}（登録はできます）</div>`
+          ? `<div class="status-line ng">${icon('ng')}${f.dates.length > 1 ? `${datesText(ng)} は` : 'この日は'}使えない状況です：${esc(ng[0].s.body)}（登録はできます）</div>`
           : '') +
         (caution.length
-          ? `<div class="status-line warn">⚠ 一部使えない：${esc(caution[0].s.body)}</div>`
+          ? `<div class="status-line warn">${icon('warn')}一部使えない：${esc(caution[0].s.body)}</div>`
           : '')
     }
   }
@@ -507,7 +511,7 @@
       ? statusesForDates(f.place_normal_id, f).filter((h) => h.s.stage === 'UNAVAILABLE')
       : []
     const warnHtml = unavailable.length
-      ? `<div class="status-line ng">✖ 使えない状況の日があります：${esc(unavailable[0].s.body)}</div>`
+      ? `<div class="status-line ng">${icon('ng')}使えない状況の日があります：${esc(unavailable[0].s.body)}</div>`
       : ''
     const people = `${S.audienceLabel(f.department_id)}（${S.recipientIds(f.department_id, u.id).length} 人）`
     if (!editing) {

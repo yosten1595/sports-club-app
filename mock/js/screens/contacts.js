@@ -12,7 +12,7 @@
 
   const phoneRow = (label, phone, sub) =>
     phone
-      ? `<a class="contact-row" href="${S.telHref(phone)}"><span class="contact-name">${esc(label)}${sub ? `<small>${esc(sub)}</small>` : ''}</span><span class="contact-tel">📞 ${esc(S.formatPhone(phone))}</span></a>`
+      ? `<a class="contact-row" href="${S.telHref(phone)}"><span class="contact-name">${esc(label)}${sub ? `<small>${esc(sub)}</small>` : ''}</span><span class="contact-tel">${esc(S.formatPhone(phone))}</span></a>`
       : `<div class="contact-row off"><span class="contact-name">${esc(label)}${sub ? `<small>${esc(sub)}</small>` : ''}</span><span class="muted">（番号は非公開）</span></div>`
 
   function contacts(ctx) {
@@ -89,7 +89,7 @@
           ? `<label class="field">部門<select data-action="roster-dept">${mine.map((id) => `<option value="${id}" ${id === deptId ? 'selected' : ''}>${esc(S.department(id).name)}</option>`).join('')}</select></label>`
           : `<p>${UI.scopeBadge(deptId)} ${esc(S.department(deptId).name)}</p>`
       }
-      <input type="search" class="roster-filter" data-live="roster" placeholder="🔍 名前で絞り込む" aria-label="名前で絞り込む">
+      <input type="search" class="roster-filter" data-live="roster" placeholder="名前で絞り込む" aria-label="名前で絞り込む">
       ${group('指導者', S.deptPeople(deptId, 'COACH'), () => '')}
       ${group('保護者', S.deptPeople(deptId, 'GUARDIAN'), (g) => `子：${kids(g).join('・')}`)}
       ${group('生徒', S.deptPeople(deptId, 'STUDENT'), (st) => (guardians(st).length ? `保護者：${guardians(st).join('・')}` : '（保護者なし）'))}

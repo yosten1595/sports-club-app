@@ -17,14 +17,14 @@
 
   // ---- 通知の種類（notification.md 5.1） ----
   const TYPES = {
-    ANNOUNCEMENT: { label: '連絡', icon: '📢' },
-    EVENT: { label: '予定', icon: '📅' },
-    REMINDER: { label: '出欠の催促', icon: '⏰' },
-    QUESTION: { label: '質問・問い合わせ', icon: '❓' },
-    ANSWER: { label: '質問への回答', icon: '💬' },
-    MESSAGE: { label: 'メッセージ', icon: '✉' },
-    FACILITY: { label: '施設', icon: '🏟' },
-    REPORT: { label: '通報', icon: '🚩' },
+    ANNOUNCEMENT: { label: '連絡', icon: 'announce' },
+    EVENT: { label: '予定', icon: 'calendar' },
+    REMINDER: { label: '出欠の催促', icon: 'clock' },
+    QUESTION: { label: '質問・問い合わせ', icon: 'question' },
+    ANSWER: { label: '質問への回答', icon: 'talk' },
+    MESSAGE: { label: 'メッセージ', icon: 'mail' },
+    FACILITY: { label: '施設', icon: 'place' },
+    REPORT: { label: '通報', icon: 'flag' },
   }
   /** 予定の変更の連絡は、連絡として作るが、通知の種類は「予定」（notification.md 5.1） */
   const EVENT_ACTIONS = ['UPDATE', 'CANCEL', 'UNCANCEL', 'RAIN', 'NORMAL']

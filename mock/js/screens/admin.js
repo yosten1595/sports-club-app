@@ -60,7 +60,7 @@
   const pickerField = (kind, exclude, label, note) => `
     <div class="field picker" data-kind="${kind}" data-exclude="${exclude.join(',')}">
       <span class="field-label">${esc(label)}</span>
-      <input type="search" data-live="pick" placeholder="🔍 名前・ふりがなで探す" autocomplete="off" aria-label="${esc(label)}を探す">
+      <input type="search" data-live="pick" placeholder="名前・ふりがなで探す" autocomplete="off" aria-label="${esc(label)}を探す">
       <input type="hidden" name="picked" value="">
       <div class="pick-chosen"></div>
       <div class="pick-list" role="listbox"></div>
@@ -312,7 +312,7 @@
         .join('')
       return `
         <form class="user-filter" data-form="user-filter" novalidate>
-          <input type="search" name="q" data-live="admin-users" value="${esc(q.q || '')}" placeholder="🔍 名前・ふりがなで絞り込む" aria-label="名前・ふりがなで絞り込む">
+          <input type="search" name="q" data-live="admin-users" value="${esc(q.q || '')}" placeholder="名前・ふりがなで絞り込む" aria-label="名前・ふりがなで絞り込む">
           <div class="filter-selects">
             <select name="status" data-action="user-filter" aria-label="在籍">
               ${opt('', '在籍中の人', q.status)}${opt('former', 'やめた人', q.status)}
@@ -419,7 +419,7 @@
     const canAdd = S.activeDepartments().some((d) => S.allowedDeptRoles(p, d.id).length)
     const officeRow = S.rawMemberships(p).find((m) => m.role === 'OFFICE')
     const officeBlock = officeRow
-      ? `<div class="mem-row"><span>事務局 ✔</span><span></span><button class="btn-sub btn-small" data-action="adm-mem-remove" data-id="${p.id}" data-m="${officeRow.id}" ${disabledWhy(lastOffice && ERR.LAST_OFFICE)}>事務局から外す</button></div>
+      ? `<div class="mem-row"><span>事務局</span><span></span><button class="btn-sub btn-small" data-action="adm-mem-remove" data-id="${p.id}" data-m="${officeRow.id}" ${disabledWhy(lastOffice && ERR.LAST_OFFICE)}>事務局から外す</button></div>
          ${lastOffice ? '<div class="muted small right">事務局が 1 人もいなくなるため外せません</div>' : ''}`
       : S.isChild(p)
         ? '<div class="muted small">子どものアカウントは、事務局にできません</div>'
@@ -429,7 +429,7 @@
       <section class="section">
         <h2 class="section-title">所属</h2>
         <div class="card pad">
-          <div class="mem-row"><span>クラブ会員 ✔</span><span class="muted small">${since ? `${ymd(since)}〜` : ''}</span>
+          <div class="mem-row"><span>クラブ会員</span><span class="muted small">${since ? `${ymd(since)}〜` : ''}</span>
             <button class="btn-sub btn-small danger" data-action="adm-leave" data-id="${p.id}" ${disabledWhy(lastOffice && ERR.LAST_OFFICE)}>クラブをやめる</button></div>
           ${lastOffice ? '<div class="muted small right">事務局が 1 人もいなくなるため、やめさせられません</div>' : ''}
           <h3 class="sub-title">所属している部門</h3>
@@ -779,8 +779,8 @@
     const status = {
       PENDING: inv.sent_at
         ? `<span class="badge badge-blue">未登録</span> ${md(inv.expires_at)} ${hm(inv.expires_at)} まで`
-        : '<span class="badge badge-blue">未登録</span> <span class="warn-text">⚠ メールを送れませんでした</span>',
-      EXPIRED: `<span class="badge badge-gray">期限切れ</span> ${md(inv.expires_at)} に切れました${inv.sent_at ? '' : ' <span class="warn-text">⚠ メールを送れませんでした</span>'}`,
+        : '<span class="badge badge-blue">未登録</span> <span class="warn-text">メールを送れませんでした</span>',
+      EXPIRED: `<span class="badge badge-gray">期限切れ</span> ${md(inv.expires_at)} に切れました${inv.sent_at ? '' : ' <span class="warn-text">メールを送れませんでした</span>'}`,
       ACCEPTED: `<span class="badge badge-green">登録済み</span> ${ymd(inv.accepted_at)}${inv.accepted_user_id ? `・${personLink(S.user(inv.accepted_user_id))}` : ''}`,
       REVOKED: `<span class="badge badge-gray">取り消し</span> ${ymd(inv.revoked_at)}`,
     }[st]
@@ -896,7 +896,7 @@
       body: `<p>${esc(inv.email)} に、${esc(S.inviteLabel(inv))}としての招待を送りました。リンクは 7 日間使えます。</p>
         <div class="demo-box">
           <div class="demo-link">（デモ）本番では、ここから先はメールで届きます</div>
-          <a class="btn-sub" href="#/invite/${esc(inv.token)}" data-action="dialog-go">✉ 届いたメールのリンクを開く</a>
+          <a class="btn-sub" href="#/invite/${esc(inv.token)}" data-action="dialog-go">届いたメールのリンクを開く</a>
           <div class="muted small">事務局のままで開くと、「ログアウトしてから登録に進む」の案内が出ます。</div>
         </div>`,
       ok: '閉じる',
@@ -1045,7 +1045,7 @@
           who
             ? `<div class="card pad filter-now">${personLink(who)}さんの記録（対象の人・結び付いた保護者として）<a class="btn-sub btn-small" href="#/admin/role-logs">すべての人の記録</a></div>`
             : `<form class="form-inline" data-form="role-log-filter" novalidate>
-                <input type="search" name="q" value="${esc(q)}" placeholder="🔍 対象の人の名前で絞り込む" aria-label="対象の人の名前で絞り込む">
+                <input type="search" name="q" value="${esc(q)}" placeholder="対象の人の名前で絞り込む" aria-label="対象の人の名前で絞り込む">
                 <button class="btn-sub" type="submit">絞り込む</button>
               </form>`
         }

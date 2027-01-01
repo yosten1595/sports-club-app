@@ -4,7 +4,7 @@
 ;(function (root) {
   'use strict'
 
-  const { esc } = root.U
+  const { esc, icon } = root.U
   const S = root.Store
   const UI = root.UI
   const App = root.App
@@ -18,8 +18,8 @@
           (g) =>
             `<section class="section">${g.title ? `<h2 class="section-title">${esc(g.title)}</h2>` : ''}<div class="menu-list">${g.items
               .map(
-                ([href, icon, label]) =>
-                  `<a class="menu-item" href="${href}"><span>${icon}</span><span class="menu-label">${UI.wrapLabel(label)}</span>${href === '#/qa' ? UI.qaCount(ctx.user) : ''}<span class="chev">›</span></a>`,
+                ([href, name, label]) =>
+                  `<a class="menu-item" href="${href}"><span>${icon(name)}</span><span class="menu-label">${UI.wrapLabel(label)}</span>${href === '#/qa' ? UI.qaCount(ctx.user) : ''}<span class="chev">›</span></a>`,
               )
               .join('')}</div></section>`,
         )

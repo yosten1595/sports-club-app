@@ -6,7 +6,7 @@
 ;(function (root) {
   'use strict'
 
-  const { esc, md, hm, addDays, startOfDay, sameDay, DAY, WEEKDAYS } = root.U
+  const { esc, icon, md, hm, addDays, startOfDay, sameDay, DAY, WEEKDAYS } = root.U
   const { dateOnly } = root.MockData
   const S = root.Store
   const UI = root.UI
@@ -80,7 +80,8 @@
           )
           .join('')
         if (active.length > 3) marks += `<span class="more">+${active.length - 3}</span>`
-        if (active.some((e) => e.place_mode === 'RAIN')) marks += '<span class="mark-rain">☂</span>'
+        if (active.some((e) => e.place_mode === 'RAIN'))
+          marks += `<span class="mark-rain">${icon('umbrella')}</span>`
       }
       const cls = [
         'cal-day',
@@ -96,9 +97,9 @@
     const dayEvents = eventsOnDay(list, selected)
     return `
       <div class="cal-nav">
-        <a class="icon-btn" href="${link(ctx, { d: dateOnly(prev) })}" aria-label="前の月">◀</a>
+        <a class="icon-btn" href="${link(ctx, { d: dateOnly(prev) })}" aria-label="前の月">‹</a>
         <strong>${first.getFullYear()}年${first.getMonth() + 1}月</strong>
-        <a class="icon-btn" href="${link(ctx, { d: dateOnly(next) })}" aria-label="次の月">▶</a>
+        <a class="icon-btn" href="${link(ctx, { d: dateOnly(next) })}" aria-label="次の月">›</a>
       </div>
       ${legend(ctx, list)}
       <div class="cal-grid">
@@ -171,7 +172,7 @@
             const h = Math.max(22, ((en - s) / 3600000) * PX)
             return `<a class="block ${e.canceled_at ? 'canceled' : ''} ${e.place_mode === 'RAIN' && !e.canceled_at ? 'rain-block' : ''}" href="#/events/${e.id}"
               style="top:${top}px;height:${h}px;left:${lane * width}%;width:${width}%;background:${UI.deptColor(e.department_id)}"
-              title="${esc(`${hm(e.starts_at)} ${e.title}`)}"><span class="block-time">${e.department_id == null ? '★' : ''}${hm(e.starts_at)}${e.place_mode === 'RAIN' && !e.canceled_at ? ' ☂' : ''}</span><span class="block-title">${esc(e.title)}</span></a>`
+              title="${esc(`${hm(e.starts_at)} ${e.title}`)}"><span class="block-time">${e.department_id == null ? '★' : ''}${hm(e.starts_at)}${e.place_mode === 'RAIN' && !e.canceled_at ? icon('umbrella') : ''}</span><span class="block-title">${esc(e.title)}</span></a>`
           })
           .join('')
         return `<div class="wk-col ${sameDay(d, ctx.now) ? 'today' : ''}" style="height:${(H_END - H_START) * PX}px">${blocks}</div>`
@@ -182,13 +183,13 @@
       .join('')
     return `
       <div class="cal-nav">
-        <a class="icon-btn" href="${link(ctx, { d: dateOnly(addDays(sunday, -7)) })}" aria-label="前の週">◀</a>
+        <a class="icon-btn" href="${link(ctx, { d: dateOnly(addDays(sunday, -7)) })}" aria-label="前の週">‹</a>
         <strong>${md(sunday.toISOString())}〜${md(addDays(sunday, 6).toISOString())}</strong>
-        <a class="icon-btn" href="${link(ctx, { d: dateOnly(addDays(sunday, 7)) })}" aria-label="次の週">▶</a>
+        <a class="icon-btn" href="${link(ctx, { d: dateOnly(addDays(sunday, 7)) })}" aria-label="次の週">›</a>
       </div>
       ${legend(ctx, list)}
       <div class="week">
-        <div class="wk-head"><div></div>${days.map((d) => `<a class="wk-day ${sameDay(d, ctx.now) ? 'today' : ''}" href="${link(ctx, { view: 'month', d: dateOnly(d) })}">${WEEKDAYS[d.getDay()]}<br><b>${d.getDate()}</b></a>`).join('')}</div>
+        <div class="wk-head"><div></div>${days.map((d) => `<a class="wk-day ${sameDay(d, ctx.now) ? 'today' : ''} ${d.getDay() === 0 ? 'sun' : ''}" href="${link(ctx, { view: 'month', d: dateOnly(d) })}">${WEEKDAYS[d.getDay()]}<br><b>${d.getDate()}</b></a>`).join('')}</div>
         ${multi.length ? `<div class="wk-multi"><div class="wk-label">複数日</div>${bands}</div>` : ''}
         <div class="wk-body"><div class="wk-hours">${hours}</div>${cols}</div>
       </div>

@@ -23,12 +23,12 @@
 
   // ---- 予定の印（announcement.md 5.9） ----
   const ACTION_LABELS = {
-    UPDATE: '📅 予定の変更',
-    CANCEL: '✖ 中止',
-    UNCANCEL: '↩ 中止の取り消し',
-    RAIN: '☂ 雨天',
-    NORMAL: '☀ 通常時',
-    PARTICIPANTS: '👥 参加者へ',
+    UPDATE: '予定の変更',
+    CANCEL: '中止',
+    UNCANCEL: '中止の取り消し',
+    RAIN: '雨天',
+    NORMAL: '通常時',
+    PARTICIPANTS: '参加者へ',
   }
   /** 予定の変更の連絡（自動で作った文なので、題名・本文は直せない）。参加者への連絡は含めない */
   const isEventChange = (a) => !!a.event_id && a.event_action !== 'PARTICIPANTS'

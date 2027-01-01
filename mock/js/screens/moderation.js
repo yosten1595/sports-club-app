@@ -113,7 +113,7 @@
     return `
       <div class="field grp-picker" data-locked="${locked.join(',')}" data-chosen="${chosen.join(',')}">
         <span class="field-label">メンバー</span>
-        <input type="search" data-live="grp-pick" placeholder="🔍 名前・ふりがなで探す" autocomplete="off" aria-label="メンバーを名前で探す">
+        <input type="search" data-live="grp-pick" placeholder="名前・ふりがなで探す" autocomplete="off" aria-label="メンバーを名前で探す">
         <div class="pick-list"></div>
         <div class="grp-bulk">
           <select name="bulk" aria-label="部門とロールでまとめて選ぶ">
@@ -344,7 +344,7 @@
           return `
             <a class="card card-link rep-row" href="#/admin/reports/${r.id}">
               <div>${statusBadge(r.status)} <b>#${r.id} ${esc(S.REPORT_REASONS[r.reason])}</b>${others ? ` <span class="muted small">同じメッセージへの通報がほか ${others} 件</span>` : ''}</div>
-              <div class="small">${c.type === 'GROUP' ? `👥 ${esc(c.name)}` : '👤 個別メッセージ'}・通報された人：${esc(S.officeName(S.reportedMessage(r).sender_id))}</div>
+              <div class="small">${c.type === 'GROUP' ? `グループ：${esc(c.name)}` : '個別メッセージ'}・通報された人：${esc(S.officeName(S.reportedMessage(r).sender_id))}</div>
               <div class="muted small">${mdhm(r.created_at)}</div>
             </a>`
         })
@@ -378,7 +378,7 @@
         : `個別メッセージ（${S.db()
             .conversation_members.filter((x) => x.conversation_id === c.id)
             .map((x) => esc(S.officeName(x.user_id)))
-            .join(' ⇔ ')}）`
+            .join(' と ')}）`
       const sender = S.reportedMessage(r).sender_id
       return `
         <div class="card pad">
@@ -444,7 +444,7 @@
           ? `${m.images.length ? `<div class="photos">${m.images.map((i) => UI.photoButton(i.label, i.id + 200)).join('')}</div>` : ''}${m.body ? `<div class="msg-text">${esc(m.body)}</div>` : ''}`
           : '<span class="msg-gone">メッセージを取り消しました</span>'
         const marks = [
-          m.isReported ? '<b class="rep-mark">▲ 通報されたメッセージ</b>' : '',
+          m.isReported ? '<b class="rep-mark">通報されたメッセージ</b>' : '',
           m.hidden
             ? `<span class="rep-state">非表示（${esc(S.officeName(m.hidden.by))}・${mdhm(m.hidden.at)}）</span>`
             : '',
@@ -585,7 +585,7 @@
           const t = S.NOTIFICATION_TYPES[d.type]
           return `
             <div class="card pad nf-row">
-              <div><b>${esc(S.officeName(d.user.id))}</b> <span class="muted small">${t.icon} ${esc(t.label)}・${esc(S.DELIVERY_CHANNELS[d.channel])}</span></div>
+              <div><b>${esc(S.officeName(d.user.id))}</b> <span class="muted small">${esc(t.label)}・${esc(S.DELIVERY_CHANNELS[d.channel])}</span></div>
               ${d.title ? `<div>${esc(d.title)}</div>` : '<div class="muted small">（メッセージの通知の題名は、事務局にも出しません）</div>'}
               <div class="warn-text small">${esc(S.FAILURE_REASONS[d.reason])}</div>
               <div class="muted small">最後に送った日時：${mdhm(d.last_attempt_at)}</div>
