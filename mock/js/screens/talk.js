@@ -7,7 +7,7 @@
 ;(function (root) {
   'use strict'
 
-  const { esc, hm, md, sameDay, addDays } = root.U
+  const { esc, icon, hm, md, sameDay, addDays } = root.U
   const S = root.Store
   const UI = root.UI
   const App = root.App
@@ -42,7 +42,9 @@
 
   /** 右上の 🔍・☆（ヘッダーに出す） */
   const listActions = () =>
-    '<a class="icon-btn" href="#/talk/search" aria-label="ユーザーを探す">🔍</a>'
+    '<a class="icon-btn" href="#/talk/search" aria-label="ユーザーを探す">' +
+    icon('search') +
+    '</a>'
   /** 上のタブ：「トーク」（SCR-30）と「お気に入り」（SCR-33）を切り替える */
   const talkTabs = (active) =>
     `<div class="qa-tabs talk-tabs" role="tablist">${[
@@ -80,7 +82,7 @@
     const u = ctx.user
     const list = S.myConversations(u)
     if (!list.length)
-      return `${talkTabs('list')}<div class="empty"><div class="empty-big">💬</div><p>ユーザーを探して、メッセージを送ってみましょう</p><p><a class="btn-main btn-inline" href="#/talk/search">🔍 ユーザーを探す</a></p></div>`
+      return `${talkTabs('list')}<div class="empty"><p>ユーザーを探して、メッセージを送ってみましょう</p><p><a class="btn-main btn-inline" href="#/talk/search">ユーザーを探す</a></p></div>`
     const rows = list
       .map((c) => {
         const n = S.unreadCount(u, c)
@@ -88,11 +90,11 @@
         const group = c.type === 'GROUP'
         return `
           <a class="talk-row ${n ? 'has-unread' : ''}" href="#/talk/${c.id}">
-            <span class="talk-icon" aria-label="${group ? 'グループ' : '個別メッセージ'}">${group ? '👥' : '👤'}</span>
+            <span class="talk-icon" aria-label="${group ? 'グループ' : '個別メッセージ'}">${group ? icon('users') : icon('user')}</span>
             <span class="talk-main">
               <span class="talk-line1">
                 <b class="talk-name">${esc(S.titleOf(u, c))}</b>
-                ${off ? '<span class="talk-off" aria-label="通知オフ">🔕</span>' : ''}
+                ${off ? `<span class="talk-off" aria-label="通知オフ">${icon('bellOff')}</span>` : ''}
                 <span class="talk-time">${esc(listTime(S.lastMessageAt(u, c), ctx.now))}</span>
               </span>
               <span class="talk-line2">
@@ -126,8 +128,8 @@
           <div class="talk-head">
             ${head}
             <span class="talk-head-btns">
-              ${mode === 'OFF' ? '<span class="talk-off" aria-label="通知オフ">🔕</span>' : ''}
-              ${group ? `<button class="icon-btn talk-members-btn" data-action="talk-members" data-conv="${c.id}" aria-label="メンバー一覧">👥</button>` : ''}
+              ${mode === 'OFF' ? `<span class="talk-off" aria-label="通知オフ">${icon('bellOff')}</span>` : ''}
+              ${group ? `<button class="icon-btn talk-members-btn" data-action="talk-members" data-conv="${c.id}" aria-label="メンバー一覧">${icon('users')}</button>` : ''}
               <button class="icon-btn" data-action="talk-notify" data-conv="${c.id}" aria-label="このトークの通知">︙</button>
             </span>
           </div>
@@ -239,13 +241,13 @@
     return `
       <form class="talk-composer" data-form="talk-send" data-conv="${c.id}" novalidate>
         <div class="talk-compose-row">
-          <label class="talk-photo" title="写真を付ける（デモ：見本の写真を 1 枚）"><input type="checkbox" name="photo"><span aria-hidden="true">📷</span><span class="sr-only">見本の写真を 1 枚付ける（デモ）</span></label>
+          <label class="talk-photo" title="写真を付ける（デモ：見本の写真を 1 枚）"><input type="checkbox" name="photo"><span aria-hidden="true">${icon('photo')}</span><span class="sr-only">見本の写真を 1 枚付ける（デモ）</span></label>
           <textarea name="body" rows="1" placeholder="メッセージを入力" aria-label="メッセージ"></textarea>
           <button class="btn-main btn-inline" type="submit">送信</button>
         </div>
         <span class="field-error" data-for="body"></span>
         <div class="talk-compose-foot">
-          <span class="muted small" data-photo-note hidden>📷 見本の写真を 1 枚付けます（本番では 4 枚まで選べます）</span>
+          <span class="muted small" data-photo-note hidden>見本の写真を 1 枚付けます（本番では 4 枚まで選べます）</span>
           ${note ? `<span class="muted small">${esc(note)}</span>` : ''}
           <button type="button" class="link small" data-action="talk-demo-reply" data-conv="${c.id}">（デモ）ほかのメンバーから返事が届く</button>
         </div>
@@ -554,7 +556,7 @@
   function searchPage(ctx) {
     return `
       <div class="search-box">
-        <input type="search" id="user-search" value="${esc(lastQuery)}" placeholder="🔍 名前・ふりがなで探す" aria-label="名前・ふりがなで探す" autocomplete="off" maxlength="40" role="combobox" aria-expanded="true" aria-controls="search-results">
+        <input type="search" id="user-search" value="${esc(lastQuery)}" placeholder="名前・ふりがなで探す" aria-label="名前・ふりがなで探す" autocomplete="off" maxlength="40" role="combobox" aria-expanded="true" aria-controls="search-results">
       </div>
       <div id="search-results" role="listbox" aria-label="候補">${resultsHtml(ctx.user, lastQuery)}</div>
       <p class="muted small">名前を押すと、その人との個別メッセージを開きます。☆ でお気に入りに入れます。パソコンでは ↑↓ で選んで Enter で開けます。</p>`
@@ -606,7 +608,7 @@
     const u = ctx.user
     const list = S.favorites(u)
     if (!list.length)
-      return `${talkTabs('fav')}<div class="empty"><div class="empty-big">☆</div><p>ユーザーを探す画面やトークのメンバー一覧で ☆ を押すと、ここに表示されます</p><p><a href="#/talk/search">🔍 ユーザーを探す</a></p></div>`
+      return `${talkTabs('fav')}<div class="empty"><p>ユーザーを探す画面やトークのメンバー一覧で ☆ を押すと、ここに表示されます</p><p><a href="#/talk/search">ユーザーを探す</a></p></div>`
     return `${talkTabs('fav')}<div class="user-list">${list.map((x) => userRow(u, x)).join('')}</div><p class="muted small">名前を押すと、その人との個別メッセージを開きます。お気に入りは自分だけに見えます。</p>`
   }
 

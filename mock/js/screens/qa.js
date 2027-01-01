@@ -7,7 +7,7 @@
 ;(function (root) {
   'use strict'
 
-  const { esc, mdhm, md, relDay } = root.U
+  const { esc, icon, mdhm, md, relDay } = root.U
   const S = root.Store
   const UI = root.UI
   const App = root.App
@@ -93,7 +93,7 @@
         .join('')}</div>`,
     )
     parts.push(
-      `<div class="qa-urgent">急ぎのとき（今日の練習に遅れる・けがをした など）は、電話でご連絡ください <a href="#/contacts">📞 連絡先</a></div>`,
+      `<div class="qa-urgent">急ぎのとき（今日の練習に遅れる・けがをした など）は、電話でご連絡ください <a href="#/contacts">連絡先</a></div>`,
     )
     if (tab === 'faq') parts.push(faqTab(ctx))
     else if (tab === 'mine') parts.push(mineTab(ctx))
@@ -118,7 +118,7 @@
         <div class="card-sub">
           <span>${esc(relDay(q.last_posted_at, ctx.now))}</span>
           <span>書き込み ${n}</span>
-          ${S.hasImages(q) ? '<span aria-label="写真あり">📷</span>' : ''}
+          ${S.hasImages(q) ? `<span aria-label="写真あり">${icon('photo')}</span>` : ''}
         </div>
       </a>`
   }
@@ -153,7 +153,7 @@
     for (const deptId of ids) {
       const list = S.faqsIn(u, deptId)
       const editable = S.canEditFaqScope(u, deptId)
-      const title = deptId == null ? '★ クラブ全体の Q&A' : `${S.department(deptId).name}の Q&A`
+      const title = deptId == null ? 'クラブ全体の Q&A' : `${S.department(deptId).name}の Q&A`
       const items = list
         .map((x, i) => {
           const controls = editable
@@ -235,7 +235,7 @@
     const state = S.stateOf(q)
     // 取り下げた質問を答える側が開いた（通知から）：中身は出さない
     if (state === 'withdrawn' && !S.isAsker(u, q))
-      return `<div class="empty"><div class="empty-big">↩</div><p>この質問は取り下げられました。</p><p><a href="#/qa">質問受付へ戻る</a></p></div>`
+      return `<div class="empty"><p>この質問は取り下げられました。</p><p><a href="#/qa">質問受付へ戻る</a></p></div>`
 
     const parts = []
     const left = S.askerLeftLabel(q)
@@ -262,11 +262,11 @@
       const links = made
         .map(
           (x) =>
-            `<a class="row-link" href="#/qa?tab=faq&scope=${scope}&open=${x.id}">📌 Q&A に載せました：${esc(x.question)}${x.published ? '' : '<span class="muted">（下書き）</span>'}</a>`,
+            `<a class="row-link" href="#/qa?tab=faq&scope=${scope}&open=${x.id}">Q&A に載せました：${esc(x.question)}${x.published ? '' : '<span class="muted">（下書き）</span>'}</a>`,
         )
         .join('')
       const btn = S.canMakeFaqFrom(u, q)
-        ? `<button class="btn-sub btn-inline" data-action="faq-from" data-q="${q.id}">📌 Q&A に載せる</button>`
+        ? `<button class="btn-sub btn-inline" data-action="faq-from" data-q="${q.id}">Q&A に載せる</button>`
         : ''
       if (links || btn) parts.push(`<div class="q-faq">${links}${btn}</div>`)
     }
@@ -341,7 +341,7 @@
       </div>`
   }
   const demoPhoto = () =>
-    '<label class="check demo-photo"><input type="checkbox" name="photo"> 📷（デモ）見本の写真を 1 枚付ける <span class="muted small">本番では写真を 4 枚まで選べます</span></label>'
+    '<label class="check demo-photo"><input type="checkbox" name="photo"> （デモ）見本の写真を 1 枚付ける <span class="muted small">本番では写真を 4 枚まで選べます</span></label>'
 
   /** 下の入力欄（書き込めるときだけ）。書き込めないときは、その理由を出す */
   function composer(u, q) {
@@ -560,7 +560,7 @@
           <label class="field">本文（2000 文字まで）<textarea name="body" rows="6">${esc(p.body)}</textarea><span class="field-error" data-for="body"></span></label>
           <div class="field"><span class="field-label">写真（${imgs.length} / 4 枚）</span>
             ${imgs.length ? `<div class="photos">${imgs.map((i) => `<label class="photo-del">${UI.photoThumb(i.label, i.id + 100)}<span><input type="checkbox" name="del" value="${i.id}"> ✕ 消す</span></label>`).join('')}</div>` : '<div class="muted small">写真はありません</div>'}
-            <div class="muted small">📷 写真を足す操作は、プロトタイプでは省略しています</div>
+            <div class="muted small">写真を足す操作は、プロトタイプでは省略しています</div>
           </div>
           <div class="muted small">${p.side === 'ANSWERER' ? '保存すると「直しました」の印が付き、質問した人に「回答が直されました」と通知します。' : '保存すると「直しました」の印が付きます。通知は送りません。'}</div>
           ${actions('<button class="btn-main" type="submit">保存</button>')}
@@ -598,12 +598,12 @@
     if (q && !S.canMakeFaqFrom(u, q)) return UI.toast('この質問からは Q&A を作れません')
     const scopes = S.editableFaqScopes(u)
     if (!x && !q && !scopes.length) return UI.toast('Q&A を作れるのは、指導者と事務局です')
-    const scopeName = (d) => (d == null ? '★ クラブ全体の Q&A' : `${S.department(d).name}の Q&A`)
+    const scopeName = (d) => (d == null ? 'クラブ全体の Q&A' : `${S.department(d).name}の Q&A`)
     let scopeHtml
     let v
     if (x || q) {
       const d = x ? x.department_id : q.department_id
-      scopeHtml = `<div class="fixed">${d == null ? '<span class="badge" style="background:' + UI.CLUB_COLOR + '">★全体</span>' : UI.scopeBadge(d)} ${esc(scopeName(d))} <span class="muted">（${x ? '範囲は変えられません' : 'もとの質問と同じ範囲です'}）</span></div><input type="hidden" name="scope" value="${d == null ? 'club' : d}">`
+      scopeHtml = `<div class="fixed">${d == null ? UI.scopeBadge(null) : UI.scopeBadge(d)} ${esc(scopeName(d))} <span class="muted">（${x ? '範囲は変えられません' : 'もとの質問と同じ範囲です'}）</span></div><input type="hidden" name="scope" value="${d == null ? 'club' : d}">`
       v = x ? { question: x.question, answer: x.answer } : S.faqDraftFrom(q)
     } else {
       const hint = o.deptHint === 'club' ? null : Number(o.deptHint)

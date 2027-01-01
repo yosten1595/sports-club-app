@@ -14,7 +14,7 @@
 ;(function (root) {
   'use strict'
 
-  const { esc } = root.U
+  const { esc, icon } = root.U
   const S = root.Store
   const UI = root.UI
 
@@ -194,7 +194,7 @@
       .join('')
     bar.className = open ? 'open' : ''
     bar.innerHTML = `
-      <button class="demo-toggle" data-action="demo-toggle" aria-expanded="${open}">👤 デモ${user ? `：${esc(user.family_name)}` : ''}</button>
+      <button class="demo-toggle" data-action="demo-toggle" aria-expanded="${open}">デモ${user ? `：${esc(user.family_name)}` : ''}</button>
       <div class="demo-panel" role="dialog" aria-label="デモ用の切り替え">
         <div class="demo-head">デモ用の切り替え <span class="muted">（本番にはありません）</span></div>
         <div class="demo-roles">
@@ -254,14 +254,14 @@
     public: true,
     render: () => `
       <div class="login">
-        <h1 class="login-title">⚽ クラブ連絡アプリ</h1>
+        <h1 class="login-title">クラブ連絡アプリ</h1>
         <p class="login-club">${esc(S.db().club_settings.name)}</p>
         <form class="form" data-form="login" novalidate>
           <label>メールアドレス または ログインID
             <input name="account" autocomplete="username" required>
           </label>
           <label>パスワード
-            <span class="pw"><input name="password" type="password" autocomplete="current-password" required><button type="button" class="icon-btn" data-action="toggle-pw" aria-label="パスワードを表示">👁</button></span>
+            <span class="pw"><input name="password" type="password" autocomplete="current-password" required><button type="button" class="icon-btn" data-action="toggle-pw" aria-label="パスワードを表示">${icon('eye')}</button></span>
           </label>
           <div class="form-error" id="login-error" role="alert"></div>
           <button class="btn-main" type="submit">ログイン</button>
@@ -276,7 +276,7 @@
               return `<tr><th>${label}</th><td><button type="button" class="link" data-action="fill-login" data-id="${esc(u.email || u.login_id)}">${esc(u.email || u.login_id)}</button></td></tr>`
             }).join('')}
           </table>
-          <p class="muted small">画面の右下の「👤 デモ」から、ログインし直さずに切り替えることもできます。</p>
+          <p class="muted small">画面の右下の「デモ」から、ログインし直さずに切り替えることもできます。</p>
         </div>
       </div>`,
   })

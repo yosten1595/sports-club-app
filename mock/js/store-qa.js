@@ -227,11 +227,11 @@
 
   // ---- 一覧（qa.md 5.9） ----
   const firstPost = (q) => posts(q)[0] || null
-  /** 一覧に出す本文：最初の書き込みの初めの 40 文字（写真だけなら「📷 写真」） */
+  /** 一覧に出す本文：最初の書き込みの初めの 40 文字（写真だけなら「写真」） */
   function summary(q) {
     const p = firstPost(q)
     const text = p ? p.body.replace(/\s+/g, ' ').trim() : ''
-    if (!text) return '📷 写真'
+    if (!text) return '写真'
     const chars = Array.from(text)
     return chars.length > 40 ? `${chars.slice(0, 40).join('')}…` : text
   }

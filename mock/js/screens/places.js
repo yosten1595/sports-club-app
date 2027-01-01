@@ -6,7 +6,7 @@
 ;(function (root) {
   'use strict'
 
-  const { esc, md, mdhm } = root.U
+  const { esc, icon, md, mdhm } = root.U
   const { dateOnly } = root.MockData
   const S = root.Store
   const UI = root.UI
@@ -56,7 +56,7 @@
         const upcoming = st.upcoming[0]
         return `
         <a class="card card-link place-row" href="#/places/${p.id}" data-name="${esc(`${p.name}${p.alias || ''}`)}">
-          <div class="place-row-name">${st.stage ? `<span class="status-mark ${st.stage === 'UNAVAILABLE' ? 'ng' : 'warn'}">${st.stage === 'UNAVAILABLE' ? '✖' : '⚠'}</span>` : ''}<b>${esc(p.name)}</b></div>
+          <div class="place-row-name">${st.stage ? `<span class="status-mark ${st.stage === 'UNAVAILABLE' ? 'ng' : 'warn'}">${st.stage === 'UNAVAILABLE' ? icon('ng') : icon('warn')}</span>` : ''}<b>${esc(p.name)}</b></div>
           ${p.alias ? `<div class="muted small">呼び名：${esc(p.alias)}</div>` : ''}
           ${top ? `<div class="status-line ${st.stage === 'UNAVAILABLE' ? 'ng' : 'warn'}">${st.stage === 'UNAVAILABLE' ? '使えない' : '一部使えない'}：${esc(top.body)}${others > 0 ? ` ほか ${others} 件` : ''}</div>` : `<div class="muted small">住所：${esc(p.address)}</div>`}
           ${upcoming ? `<div class="muted small">予定あり ${dayText(upcoming.starts_on)}〜${dayText(upcoming.ends_on)} ${esc(upcoming.body)}</div>` : ''}
@@ -71,11 +71,11 @@
           ? `<div class="segmented small-seg"><a class="${tab === 'active' ? 'on' : ''}" href="${link({ tab: '' })}">使用中</a><a class="${tab === 'retired' ? 'on' : ''}" href="${link({ tab: 'retired' })}">使用停止</a></div>`
           : ''
       }
-      <input type="search" class="place-list-filter" data-live="places" placeholder="🔍 施設名で絞り込む" aria-label="施設名で絞り込む">
+      <input type="search" class="place-list-filter" data-live="places" placeholder="施設名で絞り込む" aria-label="施設名で絞り込む">
       <div class="chip-filter">
         <a class="${!stage ? 'on' : ''}" href="${link({ stage: '' })}">すべて</a>
-        <a class="${stage === 'UNAVAILABLE' ? 'on' : ''}" href="${link({ stage: 'UNAVAILABLE' })}">✖ 使えない</a>
-        <a class="${stage === 'CAUTION' ? 'on' : ''}" href="${link({ stage: 'CAUTION' })}">⚠ 一部</a>
+        <a class="${stage === 'UNAVAILABLE' ? 'on' : ''}" href="${link({ stage: 'UNAVAILABLE' })}">使えない</a>
+        <a class="${stage === 'CAUTION' ? 'on' : ''}" href="${link({ stage: 'CAUTION' })}">一部</a>
       </div>
       ${rows || '<div class="empty-line">施設はありません</div>'}`
   }
@@ -121,11 +121,11 @@
       </div>`
 
     return `
-      ${retired ? `<div class="banner canceled-banner">使用停止中 ${office ? `<button class="btn-sub" data-action="pl-unretire" data-id="${p.id}">使用を再開</button>` : ''}</div>` : ''}
+      ${retired ? `<div class="banner closed-banner">使用停止中 ${office ? `<button class="btn-sub" data-action="pl-unretire" data-id="${p.id}">使用を再開</button>` : ''}</div>` : ''}
       <div class="detail-head">
         <div class="head-row"><h2 class="detail-title">${esc(p.name)}</h2>${office ? `<button class="btn-sub" data-action="pl-edit" data-id="${p.id}">編集</button>` : ''}</div>
         ${p.alias ? `<div class="muted">呼び名：${esc(p.alias)}</div>` : ''}
-        <div>${esc(p.address)} <a href="${mapUrl(p.address)}" target="_blank" rel="noopener">🗺 地図で開く</a></div>
+        <div>${esc(p.address)} <a href="${mapUrl(p.address)}" target="_blank" rel="noopener">地図で開く</a></div>
         ${p.note ? `<div class="muted small">${esc(p.note)}</div>` : ''}
         ${photos.length ? `<div class="photos">${photos.map((i) => UI.photoThumb(i.label, i.id)).join('')}</div>` : ''}
       </div>
@@ -143,7 +143,7 @@
         ${
           retired
             ? ''
-            : `<form class="note-form" data-form="place-note" data-place="${p.id}"><textarea name="body" rows="2" maxlength="1000" placeholder="書き込む…（例：駐車場は 8 時半まで開かない）"></textarea><div class="btn-row"><span class="muted small">📷（プロトタイプでは省略）</span><button class="btn-main btn-inline" type="submit">送信</button></div></form>`
+            : `<form class="note-form" data-form="place-note" data-place="${p.id}"><textarea name="body" rows="2" maxlength="1000" placeholder="書き込む…（例：駐車場は 8 時半まで開かない）"></textarea><div class="btn-row"><span class="muted small">写真（プロトタイプでは省略）</span><button class="btn-main btn-inline" type="submit">送信</button></div></form>`
         }
         ${notes
           .map(
@@ -174,12 +174,12 @@
       title: existing ? '状況を直す' : '状況を入れる',
       body: `
         <div class="radio-row">
-          <label><input type="radio" name="stage" value="UNAVAILABLE" ${v.stage === 'UNAVAILABLE' ? 'checked' : ''}> ✖ 使えない</label>
-          <label><input type="radio" name="stage" value="CAUTION" ${v.stage === 'CAUTION' ? 'checked' : ''}> ⚠ 一部使えない</label>
+          <label><input type="radio" name="stage" value="UNAVAILABLE" ${v.stage === 'UNAVAILABLE' ? 'checked' : ''}> 使えない</label>
+          <label><input type="radio" name="stage" value="CAUTION" ${v.stage === 'CAUTION' ? 'checked' : ''}> 一部使えない</label>
         </div>
         <label class="field">内容（500 文字まで）<textarea name="body" rows="3" maxlength="500">${esc(v.body)}</textarea></label>
         <div class="time-row"><label>いつから<input type="date" name="from" value="${v.starts_on || ''}"></label><span>〜</span><label>いつまで<input type="date" name="to" value="${v.ends_on || ''}"></label></div>
-        <p class="muted small">どちらも空でかまいません（空なら「今から」「解決するまで」）。📷 写真は 4 枚まで（プロトタイプでは省略）</p>`,
+        <p class="muted small">どちらも空でかまいません（空なら「今から」「解決するまで」）。写真は 4 枚まで（プロトタイプでは省略）</p>`,
       ok: '保存',
       onOk: (form, fail) => {
         const body = form.body.value.trim()
@@ -303,7 +303,7 @@
         <label class="field">よく使われる呼び名（任意）<input name="alias" maxlength="100" value="${esc(p && p.alias ? p.alias : '')}"></label>
         <label class="field">住所（200 文字まで）<input name="address" maxlength="200" value="${esc(p ? p.address : '')}"><span class="field-error" data-for="address"></span></label>
         <label class="field">補足（行き方・入口・駐車場など。任意）<textarea name="note" maxlength="500" rows="3">${esc(p && p.note ? p.note : '')}</textarea></label>
-        <div class="field"><span class="field-label">写真（4 枚まで）</span><div class="photos">${photos.map((i) => UI.photoThumb(i.label, i.id)).join('')}</div><div class="muted small">📷 写真を選ぶ操作は、プロトタイプでは省略しています</div></div>
+        <div class="field"><span class="field-label">写真（4 枚まで）</span><div class="photos">${photos.map((i) => UI.photoThumb(i.label, i.id)).join('')}</div><div class="muted small">写真を選ぶ操作は、プロトタイプでは省略しています</div></div>
         ${
           p
             ? `<div class="section danger-zone">
@@ -334,7 +334,7 @@
     const box = f.querySelector('[data-similar]')
     const similar = S.similarPlaces(f.name.value, Number(f.dataset.id) || null)
     box.innerHTML = similar.length
-      ? `<div class="status-line warn">⚠ 似た名前の施設があります：${similar.map((p) => esc(p.name) + (p.retired_at ? '（使用停止）' : '')).join('、')}（登録はできます）</div>`
+      ? `<div class="status-line warn">${icon('warn')}似た名前の施設があります：${similar.map((p) => esc(p.name) + (p.retired_at ? '（使用停止）' : '')).join('、')}（登録はできます）</div>`
       : ''
   }
   document.addEventListener('input', (e) => {

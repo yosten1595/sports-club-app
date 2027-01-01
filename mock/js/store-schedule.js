@@ -376,7 +376,7 @@
     const top = unavailable[0] || current[0] || null
     return { stage, current, upcoming, expired, top }
   }
-  const statusLabel = (stage) => (stage === 'UNAVAILABLE' ? '✖ 使えない' : '⚠ 一部使えない')
+  const statusLabel = (stage) => (stage === 'UNAVAILABLE' ? '使えない' : '一部使えない')
 
   function logStatus(st, action, u) {
     db().place_status_logs.push({

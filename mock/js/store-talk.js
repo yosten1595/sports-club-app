@@ -193,13 +193,13 @@
     const chars = Array.from(text)
     return chars.length > n ? `${chars.slice(0, n).join('')}…` : text
   }
-  /** 1 つのメッセージの短い文（写真だけなら「📷 写真」・取り消し・非表示・お知らせ） */
+  /** 1 つのメッセージの短い文（写真だけなら「写真」・取り消し・非表示・お知らせ） */
   function messageLine(m) {
     if (isNotice(m)) return m.body
     if (m.retracted_at) return 'メッセージを取り消しました'
     if (m.hidden_at) return '非表示のメッセージ'
     const text = (m.body || '').replace(/\s+/g, ' ').trim()
-    return text || '📷 写真'
+    return text || '写真'
   }
   /** 一覧の最初の文：いちばん新しいメッセージの初めの 40 文字。グループでは送った人の姓を付ける */
   function lastLine(u, c) {
