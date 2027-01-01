@@ -28,9 +28,6 @@ it('事務局には「管理」として、見出しで分けて並べる', asyn
 
   expect(screen.getByRole('heading', { level: 1, name: '管理' })).toBeTruthy()
   const main = within(screen.getByRole('main'))
-  expect(main.getAllByRole('heading').map((h) => h.textContent?.trim())).toEqual([
-    '管理',
-    'そのほか',
-  ])
+  expect(main.getAllByRole('heading').map((h) => h.textContent?.trim())).toEqual(['管理', 'その他'])
   expect(links()).toContain('ユーザー /admin/users')
 })

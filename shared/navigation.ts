@@ -94,7 +94,7 @@ export function menuFor(viewer: Viewer): Menu {
       tabs: [DASHBOARD, CALENDAR, ANNOUNCEMENTS, TALK, more('管理')],
       more: [
         { title: '管理', items: ADMIN_ITEMS },
-        { title: 'そのほか', items },
+        { title: 'その他', items },
       ],
     }
   }

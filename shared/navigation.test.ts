@@ -32,7 +32,7 @@ const OFFICE_TABS = '全体の状況 / カレンダー / 連絡 / トーク / �
 describe('menuFor', () => {
   // 画面設計書 1.5 の表
   const cases: [Person, tabs: string, more: string[]][] = [
-    ['事務局', OFFICE_TABS, [ADMIN, 'そのほか：質問・問い合わせ・Q&A / 連絡先 / 設定']],
+    ['事務局', OFFICE_TABS, [ADMIN, 'その他：質問・問い合わせ・Q&A / 連絡先 / 設定']],
     ['指導者', ADULT_TABS, ['質問・Q&A / 連絡先 / 名簿 / 施設 / 設定']],
     ['保護者', ADULT_TABS, ['質問・Q&A / 連絡先 / 子どものアカウント / 設定']],
     [
@@ -50,12 +50,12 @@ describe('menuFor', () => {
     [
       '事務局で指導者',
       OFFICE_TABS,
-      [ADMIN, 'そのほか：質問・問い合わせ・Q&A / 連絡先 / 名簿 / 設定'],
+      [ADMIN, 'その他：質問・問い合わせ・Q&A / 連絡先 / 名簿 / 設定'],
     ],
     [
       '子のいる事務局',
       OFFICE_TABS,
-      [ADMIN, 'そのほか：質問・問い合わせ・Q&A / 連絡先 / 子どものアカウント / 設定'],
+      [ADMIN, 'その他：質問・問い合わせ・Q&A / 連絡先 / 子どものアカウント / 設定'],
     ],
     [
       '子のいる指導者',

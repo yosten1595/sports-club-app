@@ -137,7 +137,7 @@
     if (hasKids || (!S.showsScope(u) && !office))
       items.push(['#/settings/children', 'user', '子どものアカウント'])
     items.push(['#/settings', 'gear', '設定'])
-    groups.push({ title: office ? 'そのほか' : '', items })
+    groups.push({ title: office ? 'その他' : '', items })
     return groups
   }
 
