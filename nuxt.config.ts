@@ -42,7 +42,12 @@ export default defineNuxtConfig({
     typescript: {
       // サーバーのテスト・スクリプトも、サーバーのコードと同じ設定で型を調べる（.nuxt/ からの相対パス）
       tsConfig: {
-        include: ['../tests/**/*', '../scripts/**/*', '../drizzle.config.ts'],
+        include: [
+          '../tests/**/*',
+          '../scripts/**/*',
+          '../drizzle.config.ts',
+          '../playwright.config.ts',
+        ],
       },
     },
   },

@@ -236,6 +236,7 @@ Nuxt 4 の標準の形に合わせる。
 | S3 互換のエミュレーター | Docker Compose（`adobe/s3mock:5.2.3`。SNSーapp と同じ） | 9092（SNSーapp の 9090 とずらす） |
 | Mailpit | Docker Compose（`axllent/mailpit:v1.35.1`） | 8025（受け取ったメールを見る画面）・1025（SMTP） |
 | Nuxt のアプリ | `pnpm dev` | 3000 |
+| E2E テストのアプリ | `pnpm test:e2e`（ビルドしたアプリと、使い捨ての PostgreSQL を起動する） | 3100（開発用の 3000 と分ける） |
 | ワーカー | `pnpm worker:dev` | − |
 
 - 起動は `docker compose up -d --wait`（スキル `dev-servers`）。DB・写真・メールのデータは Docker のボリュームに残る。
@@ -256,8 +257,9 @@ PR ごとに GitHub Actions で次を行い、すべて通らなければマー�
 | 型チェック | `pnpm typecheck`（`nuxt typecheck`） |
 | テスト | `pnpm test`（Vitest。DB を使うテストは Testcontainers） |
 | ビルド | `pnpm build` |
+| E2E テスト | `pnpm test:e2e`（Playwright。iPhone・Android・パソコンの 3 つ） |
 
-E2E テスト（Playwright）は時間がかかるので、PR では主な流れだけを動かし、すべての流れは main にマージしたあとに動かす。
+E2E テスト（Playwright）は時間がかかるので、主な流れだけを書き、細かい組み合わせはほかのテストで確かめる。今は数が少ないので、PR ですべて動かす。増えて CI の待ち時間が長くなったら、PR では主な流れだけを動かし、すべての流れは main にマージしたあとに動かす形に分ける。
 
 ### 8.2 テストを手厚くするところ
 

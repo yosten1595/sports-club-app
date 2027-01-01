@@ -14,12 +14,13 @@ pnpm lint        # ESLint（@nuxt/eslint）と Prettier。警告もエラー扱�
 pnpm typecheck   # nuxt typecheck（vue-tsc）。.vue の中まで型を調べる
 pnpm test        # Vitest。DB を使うテストは Testcontainers の PostgreSQL（Docker Desktop が必要）
 pnpm build       # 本番ビルド
+pnpm test:e2e    # Playwright。画面の操作の流れ・API のつながり・ログインを変えたとき（Docker Desktop が必要）
 ```
 
 - 依存関係を入れるときは `pnpm install --frozen-lockfile`（CI と同じ）。版を変えるときだけ `pnpm add`・`pnpm update` を使い、技術構成書 11 章の表も直す。
-- E2E テスト（Playwright）は、画面の操作の流れ・API のつながりを変えたときに実行する。手順は E2E テストを入れる Issue で、スキルにして足す。
+- E2E テストの動かし方と書き方は、下の「E2E テスト（Playwright）」。CI では毎回動く。
 
-> 4 つのコマンドは `package.json` の `scripts` にある。`pnpm format` で ESLint の自動修正と Prettier の整形をまとめて行える。
+> これらのコマンドは `package.json` の `scripts` にある。`pnpm format` で ESLint の自動修正と Prettier の整形をまとめて行える。
 > Markdown（設計書・ルール・スキル）は手で整えた表があるので、Prettier の対象から外している（`.prettierignore`）。
 
 ## テストの置き場所
@@ -31,6 +32,27 @@ pnpm build       # 本番ビルド
 | サーバーの処理・API・権限・RLS（`server/`） | `tests/server/**/<名前>.test.ts` | Vitest ＋ Testcontainers の PostgreSQL |
 | ワーカー（`worker/`） | `tests/worker/**/<名前>.test.ts` | Vitest ＋ Testcontainers の PostgreSQL |
 | 利用の流れ（E2E） | `tests/e2e/**/<名前>.spec.ts` | Playwright |
+
+## E2E テスト（Playwright）
+
+### 動かし方
+- 手元ではじめて動かすとき・Playwright の版を上げたときだけ：`pnpm exec playwright install chromium webkit`
+- `pnpm test:e2e`：ビルドしてから、iPhone（WebKit）・Android（Chromium）・パソコン（Chromium）ですべて動かす。
+- テストだけを直しているときは、ビルドを省ける：`pnpm exec playwright test`。**アプリのコードを変えたら、ビルドし直す**（古いビルドを確かめてしまうため）。
+  - 絞り込み：`--project=iphone`（`android`・`desktop`）、`-g 'ログアウト'`（題名の一部）
+- アプリ（3100）と使い捨ての PostgreSQL は、自動で起動して片付く。開発用の DB は使わず、`pnpm dev` は動かしたままでよい。
+- 3100 が使われていると失敗する。前のテストの残りなら `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/free-port.ps1 -Port 3100` で止める。
+
+### 書き方
+- `test`・`expect` は `tests/e2e/fixtures.ts` から取る。画面のエラーと 5xx を、どのテストでも見張っている。
+- 利用者は、テストの中で `createMember(db, …)` で作る。ログイン画面そのものを確かめないときは、`logInAs(user)` で済ませる。
+- URL で開くときは、`page.goto` ではなく `open(page, '/…')` を使う（JavaScript が動き出す前に押すと、何も起きないため）。
+- **主な流れだけを書く。** 細かい組み合わせ（メニューの中身・入力の間違いなど）は、速い Vitest で確かめる。
+- `waitForTimeout` で決まった時間を待たない。`await expect(…)` は、そうなるまで待つ。
+
+### 失敗したとき
+- 手元：`pnpm exec playwright show-report` で、画面と操作の記録（trace）を見る。
+- CI：`gh run download <run-id> -n playwright-report -D playwright-report` で取ってから、同じコマンドで見る。
 
 ## テストの書き方
 

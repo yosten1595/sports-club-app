@@ -50,8 +50,9 @@
   | PostgreSQL（Docker Compose） | **5435**（TaskManagement の 5433・SNSーapp の 5434 とずらす） |
   | S3 互換のエミュレーター（Docker Compose） | **9092**（SNSーapp の 9090 とずらす） |
   | Mailpit（Docker Compose） | **8025**（画面）・**1025**（SMTP） |
+  | E2E テストのアプリ（`pnpm test:e2e` が起動し、終わると止める） | **3100** |
 
-  E2E テストで使うポートは、E2E テストを入れるときにこの表に足す。
+  E2E テストの DB は使い捨てで、ポートは毎回変わる。
 - ポートが競合したら、**占有しているプロセスを停止してから**既定のポートで起動する。
   - 停止は `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/free-port.ps1 -Port 3000` を使う（PID 指定で停止。Docker 関連は対象外）。
   - `taskkill /IM node.exe` のようにプロセス名で一括停止しない（ほかのプロジェクトの Node.js まで止まる）。アプリのサーバー以外は止めない。
@@ -97,7 +98,7 @@
 - テストの置き場所・書き方は `quality-check` スキルに従う。
 
 ## 9. CI（GitHub Actions）
-- CI は `.github/workflows/` に置き、PR ごと・main への push ごとに動かす。PR では、少なくとも `quality-check` と同じこと（Lint・型チェック・テスト・ビルド）を行う。E2E テストは、入れたら主な流れを PR で動かす（技術構成書 8.1）。
+- CI は `.github/workflows/` に置き、PR ごと・main への push ごとに動かす。PR では、少なくとも `quality-check` と同じこと（Lint・型チェック・テスト・ビルド）を行う。E2E テスト（`pnpm test:e2e`）も PR で動かす（技術構成書 8.1）。
 - **CI がすべて成功してからマージする。** 失敗したら、その PR の中で直してから CI をもう一度通す。main で失敗したら、Issue を作って最優先で直す。
 - CI を通すためだけに、チェックの無効化・警告の抑制・テストの削除や `skip` をしない。
 - ワークフローの決まり:
