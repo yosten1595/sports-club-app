@@ -17,7 +17,10 @@
   --muted: #59626c;
   --line: #dce0e4;
   --primary: #1f3f6e;
+  --primary-dark: #142b4d; /* 紺を重ねたとき */
+  --hover: #dde5ef; /* 薄い紺の面を重ねたとき */
   --urgent: #b42318;
+  --urgent-dark: #8a1a11; /* 赤いボタンを重ねたとき */
   --radius: 6px;
   --tab-h: 64px;
   --safe-b: env(safe-area-inset-bottom, 0px);
@@ -2371,7 +2374,7 @@ body.modal-open {
   color: var(--muted);
   font-size: 1.125rem;
 }
-.msg-menu-btn:hover,
+
 .msg-menu-btn[aria-expanded='true'] {
   background: var(--soft);
 }
@@ -2512,9 +2515,6 @@ body.modal-open {
   background: transparent;
   color: var(--text);
   text-align: left;
-}
-button.user-main:hover {
-  background: var(--soft);
 }
 .user-role {
   color: var(--muted);
@@ -2864,8 +2864,10 @@ button.user-main:hover {
   font-size: 0.9375rem;
   cursor: pointer;
 }
-.pick-item:hover {
-  background: var(--tint);
+@media (hover: hover) {
+  .pick-item:not(:disabled):hover {
+    background: var(--tint);
+  }
 }
 .chosen {
   margin-top: 6px;
@@ -3057,4 +3059,169 @@ button.user-main:hover {
 .btn-row + .section,
 .qa-urgent + .section {
   margin-top: 32px;
+}
+
+/* ===================== カーソルを重ねたとき（画面設計書 1.6） ===================== */
+a[href],
+button:not(:disabled),
+select:not(:disabled),
+summary,
+label.check {
+  cursor: pointer;
+}
+.photo-btn:not(:disabled) {
+  cursor: zoom-in;
+}
+/*
+ * (hover: hover) は、マウスのように「重ねる」ができる機械だけに効かせる条件。
+ * 付けないと、スマートフォンで押したあとに、重ねたときの見た目が残る。
+ * 並びがずれないように、大きさ・太さ・余白は変えない（色・下線・影だけ）。
+ */
+@media (hover: hover) {
+  /* 一覧の行・カード：行全体に薄い面を敷き、題名に下線を付ける */
+  a.card:hover,
+  a.card-link:hover,
+  a.row-link:hover,
+  a.dash-item:hover,
+  a.week-item:hover,
+  a.talk-row:hover,
+  a.contact-row:hover,
+  a.menu-item:hover,
+  button.menu-item:hover,
+  button.ntf-row:hover,
+  button.user-main:hover {
+    background: var(--tint);
+    box-shadow:
+      -6px 0 0 var(--tint),
+      6px 0 0 var(--tint);
+  }
+  button.ntf-row.unread-row:hover {
+    background: var(--hover);
+    box-shadow:
+      -6px 0 0 var(--hover),
+      6px 0 0 var(--hover);
+  }
+  a.card:hover :is(.card-title, .card-title-inline, .q-summary, b),
+  a.card-link:hover .card-title,
+  a.row-link:hover,
+  a.dash-item:hover .dash-main > span,
+  a.week-item:hover .week-title,
+  a.talk-row:hover .talk-name,
+  a.contact-row:hover .contact-tel,
+  .menu-item:hover,
+  button.ntf-row:hover .ntf-title,
+  button.user-main:hover b,
+  button.pick-item:not(:disabled):hover,
+  a.home-todo:hover,
+  a.todo:hover .todo-label,
+  a.side-item:hover .side-label,
+  a.tab:hover .tab-label,
+  a.block:hover,
+  a.band:hover,
+  a.wk-day:hover b,
+  a.cal-day:hover .num,
+  summary:hover,
+  label.check:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  /* 中止の予定・取り下げた質問は、取り消し線を残したまま下線を足す */
+  a.canceled:hover .card-title,
+  .event-card.canceled a.card-link:hover .card-title,
+  a.q-card.withdrawn:hover .q-summary,
+  a.dash-item:hover .dash-main > .strike,
+  a.week-item:hover .week-title.strike,
+  a.block.canceled:hover,
+  a.band.canceled:hover {
+    text-decoration: underline line-through;
+  }
+
+  /* 文の中のリンク：下線。もともと下線のあるものは太くする */
+  a:is(:not([class]), .more-link):hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .link:not(:disabled):hover {
+    text-decoration-thickness: 2px;
+    background: var(--tint);
+  }
+
+  /* 塗ったボタンは濃く、枠だけのボタンは紺の枠と薄い面 */
+  .btn-main:not(:disabled):hover,
+  a.todo.first:hover,
+  a.side-item.active:hover,
+  .chip-filter a.on:hover,
+  .att-btn.on.present:not(:disabled):hover {
+    background: var(--primary-dark);
+  }
+  .btn-main.danger:not(:disabled):hover {
+    background: var(--urgent-dark);
+  }
+  .att-btn.on.absent:not(:disabled):hover {
+    background: var(--text);
+  }
+  .btn-sub:not(:disabled):hover,
+  .btn-wide:not(:disabled):hover,
+  .att-btn:not(.on):not(:disabled):hover,
+  .chip-filter a:not(.on):hover,
+  .demo-role:hover,
+  .photo-menu:hover {
+    border-color: var(--primary);
+    background: var(--tint);
+    box-shadow: inset 0 0 0 1px var(--primary);
+  }
+  .btn-sub.danger:not(:disabled):hover {
+    border-color: var(--urgent);
+    background: #fff;
+    box-shadow: inset 0 0 0 1px var(--urgent);
+  }
+  .demo-toggle:hover {
+    background: var(--primary);
+  }
+
+  /* 印だけのボタン・メニュー・薄い紺の面 */
+  .icon-btn:hover,
+  .msg-menu-btn:hover,
+  .fav-btn:hover,
+  .chip button:hover,
+  .grp-chip button:hover,
+  .msg-menu button:not(:disabled):hover,
+  a.side-item:not(.active):hover,
+  a.home-todo:hover,
+  a.todo:not(.first):hover {
+    background: var(--hover);
+  }
+
+  /* 画面の中の切り替え：選ぶ前のものに、薄い下線を出す */
+  :is(.segmented, .qa-tabs) a:not(.on):hover {
+    border-color: var(--muted);
+    color: var(--text);
+  }
+  :is(.segmented, .qa-tabs) a.on:hover {
+    background: var(--tint);
+  }
+  a.tab:hover {
+    color: var(--primary);
+  }
+
+  /* カレンダー：日は枠と面、帯は外側の線 */
+  a.cal-day:hover,
+  a.wk-day:hover {
+    background: var(--tint);
+    box-shadow: inset 0 0 0 1px var(--primary);
+  }
+  a.block:hover,
+  a.band:hover {
+    outline: 2px solid var(--text);
+    outline-offset: 1px;
+    z-index: 2;
+  }
+
+  /* 写真・入力欄 */
+  .photo-btn:hover .photo {
+    outline: 2px solid var(--primary);
+  }
+  :is(input, select, textarea):not(:disabled):hover {
+    border-color: var(--primary);
+  }
 }
