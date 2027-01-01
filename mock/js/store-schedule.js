@@ -180,12 +180,14 @@
       !existing ||
       f.dates[0] !== dateOnly(existing.starts_at) ||
       f.start !== hm2(existing.starts_at)
+    // 登録では、どの日が合わないかを先に書く（まとめて登録で分かるように。schedule.md UC-SCH-01）
+    const daysHead = (days) =>
+      existing ? '' : `${days.map((d) => md(atTime(d, '00:00'))).join('・')}：`
     if (!err.dates && !err.time && startChanged) {
-      for (const d of f.dates) {
-        const s = atTime(d, f.start)
-        if (s <= now) err.dates = '過去の日時には登録できません'
-        else if (s > addDays(now, 365)) err.dates = '1 年以内の日付を選んでください'
-      }
+      const past = f.dates.filter((d) => atTime(d, f.start) <= now)
+      const far = f.dates.filter((d) => atTime(d, f.start) > addDays(now, 365))
+      if (past.length) err.dates = `${daysHead(past)}過去の日時には登録できません`
+      else if (far.length) err.dates = `${daysHead(far)}1 年以内の日付を選んでください`
     }
     if (!f.place_normal_id) err.placeNormal = '場所を選んでください'
     if (f.place_rain_id && f.place_rain_id === f.place_normal_id)
@@ -194,11 +196,12 @@
       err.placeRain = '雨天時の場所に切り替えています。先に通常時の場所に戻してください'
     }
     if (f.attendance_required && !err.dates && !err.time) {
-      for (const d of f.dates) {
-        const dl = new Date(deadlineFor(atTime(d, '00:00'), f.daysBefore, f.deadlineTime))
-        if (dl >= atTime(d, f.start)) err.deadline = '回答期限は予定の始まりより前にしてください'
-        else if (startChanged && dl <= now) err.deadline = '回答期限が過ぎています'
-      }
+      const deadline = (d) =>
+        new Date(deadlineFor(atTime(d, '00:00'), f.daysBefore, f.deadlineTime))
+      const over = f.dates.filter((d) => deadline(d) <= now)
+      if (f.dates.some((d) => deadline(d) >= atTime(d, f.start)))
+        err.deadline = '回答期限は予定の始まりより前にしてください'
+      else if (startChanged && over.length) err.deadline = `${daysHead(over)}回答期限が過ぎています`
     }
     return err
   }

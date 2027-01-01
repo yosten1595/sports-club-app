@@ -80,7 +80,7 @@
   function tabsFor(u) {
     if (S.isOffice(u)) {
       return [
-        { href: '#/admin', icon: 'board', label: '全体の状況', match: ['/admin', '/home'] },
+        { href: '#/admin', icon: 'board', label: '全体の状況' },
         { href: '#/calendar', icon: 'calendar', label: 'カレンダー' },
         { href: '#/announcements', icon: 'announce', label: '連絡' },
         { href: '#/talk', icon: 'talk', label: 'トーク' },
@@ -141,9 +141,26 @@
     return groups
   }
 
-  function isActiveTab(tab, path) {
-    const targets = tab.match || [tab.href.slice(1)]
-    return targets.some((t) => (t === '/' ? path === '/' : path === t || path.startsWith(`${t}/`)))
+  /** メニューにない画面が、どのメニューの続きか（予定の詳細 → カレンダー など） */
+  const MENU_PARENTS = { '/home': '/admin', '/events': '/calendar', '/questions': '/qa' }
+  /**
+   * 今の画面が入っているメニューの href。当てはまるもののうち、いちばん長いものを選ぶ
+   * （/settings/children は「設定」でなく「子どものアカウント」）。なければ ''（通知の一覧など）
+   */
+  function activeMenu(u, path) {
+    const top = `/${path.split('/')[1]}`
+    const p = (MENU_PARENTS[top] || top) + path.slice(top.length)
+    const hrefs = [
+      ...tabsFor(u),
+      ...moreItemsFor(u).flatMap((g) => g.items.map(([href]) => ({ href }))),
+    ]
+      .map((x) => x.href)
+      .filter((href) => {
+        const t = href.slice(1)
+        // ホームと全体の状況は、その画面だけ（/admin/users などは「管理」に入る）
+        return p === t || (t !== '/' && t !== '/admin' && p.startsWith(`${t}/`))
+      })
+    return hrefs.sort((a, b) => b.length - a.length)[0] || ''
   }
 
   /**
@@ -172,6 +189,9 @@
   function shell(ctx, route, body) {
     const u = ctx.user
     const tabs = tabsFor(u)
+    const active = activeMenu(u, ctx.path)
+    // 下のタブにない画面は「その他」（事務局は「管理」）の中
+    const activeTab = active && !tabs.some((t) => t.href === active) ? '#/more' : active
     const unread = S.unreadAnnouncements(u).length // 下のタブの「連絡」の数（未読の連絡）
     const bell = S.unreadNotificationCount(u) // ベルの数（通知の一覧の未読。notification.md 5.8）
     // 閉鎖した部門の記録では出さない（選択肢に閉鎖した部門がないため）
@@ -193,7 +213,7 @@
     const tabHtml = tabs
       .map(
         (t) =>
-          `<a class="tab ${isActiveTab(t, ctx.path) ? 'active' : ''}" href="${t.href}"><span class="tab-icon">${icon(t.icon)}${count(t)}</span><span class="tab-label">${esc(t.label)}</span></a>`,
+          `<a class="tab ${t.href === activeTab ? 'active' : ''}" href="${ctx.menuHref(t.href)}"><span class="tab-icon">${icon(t.icon)}${count(t)}</span><span class="tab-label">${esc(t.label)}</span></a>`,
       )
       .join('')
     const sideMore = moreItemsFor(u)
@@ -205,7 +225,7 @@
           g.items
             .map(
               ([href, name, label]) =>
-                `<a class="side-item ${ctx.path === href.slice(1) ? 'active' : ''}" href="${href}"><span class="side-icon">${icon(name)}</span><span class="side-label">${wrapLabel(label)}</span>${href === '#/qa' ? qaCount(u) : ''}</a>`,
+                `<a class="side-item ${href === active ? 'active' : ''}" href="${ctx.menuHref(href)}"><span class="side-icon">${icon(name)}</span><span class="side-label">${wrapLabel(label)}</span>${href === '#/qa' ? qaCount(u) : ''}</a>`,
             )
             .join(''),
       )
@@ -218,7 +238,7 @@
             .filter((t) => t.label !== 'その他' && t.label !== '管理')
             .map(
               (t) =>
-                `<a class="side-item ${isActiveTab(t, ctx.path) ? 'active' : ''}" href="${t.href}"><span class="side-icon">${icon(t.icon)}</span><span class="side-label">${wrapLabel(t.label)}</span>${count(t)}</a>`,
+                `<a class="side-item ${t.href === active ? 'active' : ''}" href="${ctx.menuHref(t.href)}"><span class="side-icon">${icon(t.icon)}</span><span class="side-label">${wrapLabel(t.label)}</span>${count(t)}</a>`,
             )
             .join('')}
           ${S.isChild(u) ? '' : sideMore}
@@ -334,8 +354,13 @@
     if (a && a.status) {
       const by = S.user(a.answered_by)
       note = `<div class="att-by">${esc(by ? by.given_name : '')}さんが回答（${mdhm(a.answered_at)}）</div>`
-    } else if (!open) {
-      note = '<div class="att-by">未回答のまま始まりました</div>'
+    } else {
+      // 日付が変わって未回答に戻った人には、前の回答を添える（attendance.md 5.4）
+      const prev = a && a.previous_status ? labels[a.previous_status === 'PRESENT' ? 0 : 1] : ''
+      if (!open)
+        note = `<div class="att-by">未回答のまま始まりました${prev ? `（前の回答：${prev}）` : ''}</div>`
+      else if (prev)
+        note = `<div class="att-by att-again">日付が変わったので、もう一度答えてください（前の回答：${prev}）</div>`
     }
     return `<div class="att-row"><span class="att-who">${esc(who)}</span><span class="att-btns">${btn('PRESENT', labels[0])}${btn('ABSENT', labels[1])}</span>${note}</div>`
   }

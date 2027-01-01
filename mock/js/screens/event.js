@@ -279,7 +279,6 @@
     const v = {
       department_id: deptDefault,
       title: editing ? editing.title : '練習',
-      dates: [d0],
       start: editing ? S.hm2(editing.starts_at) : '17:00',
       end: editing ? S.hm2(editing.ends_at) : '18:30',
       endDate: editing
@@ -311,13 +310,13 @@
         </div>
         <div class="field">
           <span class="field-label">日付</span>
-          <input type="hidden" name="dates" value="${v.dates.join(',')}">
+          <input type="hidden" name="dates" value="">
           <div class="date-add">
             <input type="date" name="dateInput" value="${d0}" aria-label="日付">
             ${editing ? '' : '<button type="button" class="btn-sub add-date" data-action="ev-add-date">＋ 日付を足す</button>'}
           </div>
           <div class="chips" data-chips></div>
-          ${editing ? '' : '<div class="muted small multi-hint">日付を足すと、同じ時刻・場所の予定が日付の数だけできます（31 日分まで）</div>'}
+          ${editing ? '' : '<div class="muted small multi-hint">「＋ 日付を足す」を押すと、同じ時刻・場所の予定が日付の数だけできます（31 日分まで）</div>'}
           <span class="field-error" data-for="dates"></span>
         </div>
         <div class="field end-date-field">
@@ -357,13 +356,22 @@
     </div>`
   }
 
+  /**
+   * 登録する日（登録のときだけ）：「＋ 日付を足す」で決めた日と、日付の欄に今入っている日を合わせたもの。
+   * 欄の日も必ず入れるので、欄を変えただけでもその日で登録される
+   */
+  const fixedDates = (form) => form.dates.value.split(',').filter(Boolean)
+  const pickedDates = (form) =>
+    [...new Set([...fixedDates(form), form.dateInput.value])].filter(Boolean).sort()
+  const dayText = (d) => md(`${d}T00:00:00`)
+
   /** フォームの今の値 */
   function readForm(form) {
     const scopeEl = form.querySelector('[name=scope]')
     const editing = form.dataset.id ? S.event(Number(form.dataset.id)) : null
     const multiDay = form.multiDay.checked
-    let dates = form.dates.value.split(',').filter(Boolean)
-    if (editing || multiDay) dates = form.dateInput.value ? [form.dateInput.value] : []
+    const single = form.dateInput.value ? [form.dateInput.value] : []
+    const dates = editing || multiDay ? single : pickedDates(form)
     return {
       department_id: editing
         ? editing.department_id
@@ -406,17 +414,15 @@
     if (hint) hint.style.display = f.multiDay ? 'none' : ''
     form.querySelector('.deadline-row').style.display = f.attendance_required ? '' : 'none'
     const chips = form.querySelector('[data-chips]')
-    const listDates = form.dates.value.split(',').filter(Boolean)
-    chips.innerHTML =
-      editing || f.multiDay
-        ? ''
-        : listDates
-            .map(
-              (d) =>
-                `<span class="chip">${md(`${d}T00:00:00`)}<button type="button" data-action="ev-del-date" data-d="${d}" aria-label="${d} を外す">×</button></span>`,
-            )
-            .join('')
-    if (!editing && !f.multiDay && listDates.length > 1) {
+    // 2 日以上のときだけ、登録する日を全部並べる（1 日なら日付の欄を見れば分かる）
+    const listDates = editing || f.multiDay || f.dates.length < 2 ? [] : f.dates
+    chips.innerHTML = listDates
+      .map(
+        (d) =>
+          `<span class="chip">${dayText(d)}<button type="button" data-action="ev-del-date" data-d="${d}" aria-label="${d} を外す">×</button></span>`,
+      )
+      .join('')
+    if (listDates.length) {
       chips.insertAdjacentHTML(
         'beforeend',
         `<span class="muted small">${listDates.length} 件の予定ができます</span>`,
@@ -475,30 +481,30 @@
   App.action('ev-add-date', (el) => {
     const form = el.closest('form')
     const d = form.dateInput.value
-    if (!d) return
-    const list = form.dates.value.split(',').filter(Boolean)
-    if (list.includes(d)) return UI.toast('同じ日付はもう選んであります')
+    if (!d) return UI.toast('日付を選んでください')
+    const list = pickedDates(form)
     if (list.length >= 31) return UI.toast('日付は 31 個までです')
-    form.dates.value = [...list, d].sort().join(',')
-    // 次に足しやすいように、1 週間後を入れておく
-    form.dateInput.value = dateOnly(addDays(new Date(`${d}T00:00:00`), 7))
+    form.dates.value = list.join(',')
+    // 足した日は、まず 1 週間後にする（毎週の練習が多いため）。日付の欄で変えられる
+    let next = d
+    do next = dateOnly(addDays(new Date(`${next}T00:00:00`), 7))
+    while (list.includes(next))
+    form.dateInput.value = next
     refreshForm(form)
+    UI.toast(`${dayText(next)} を足しました。日付の欄で変えられます`)
   })
   App.action('ev-del-date', (el) => {
     const form = el.closest('form')
-    form.dates.value = form.dates.value
-      .split(',')
-      .filter((d) => d && d !== el.dataset.d)
-      .join(',')
+    const rest = pickedDates(form).filter((d) => d !== el.dataset.d)
+    // 日付の欄の日を外したら、残りのいちばん後の日を欄に入れる（欄の日は必ず登録する日に入るため）
+    if (!rest.includes(form.dateInput.value)) form.dateInput.value = rest[rest.length - 1] || ''
+    form.dates.value = rest.filter((d) => d !== form.dateInput.value).join(',')
     refreshForm(form)
   })
 
   App.action('submit:event', (form) => {
     const u = S.currentUser()
     const editing = form.dataset.id ? S.event(Number(form.dataset.id)) : null
-    // 日付を足さずに、入れた日付だけで登録するとき
-    if (!editing && !form.multiDay.checked && !form.dates.value)
-      form.dates.value = form.dateInput.value
     const f = readForm(form)
     const err = S.validateEvent(f, u, editing)
     form.querySelectorAll('.field-error').forEach((x) => (x.textContent = err[x.dataset.for] || ''))
@@ -515,9 +521,12 @@
       : ''
     const people = `${S.audienceLabel(f.department_id)}（${S.recipientIds(f.department_id, u.id).length} 人）`
     if (!editing) {
+      const when = f.multiDay
+        ? `${dayText(f.dates[0])} ${f.start}〜${dayText(f.endDate)} ${f.end}`
+        : `${f.dates.map(dayText).join('・')} ${f.start}〜${f.end}`
       UI.dialog({
         title: '予定を登録する',
-        body: `<p>${f.dates.length} 件の予定を登録し、${esc(people)}に知らせます。</p>${f.dates.length > 1 ? `<p class="muted small">通知は 1 人 1 通にまとめます（「${esc(md(`${f.dates[0]}T00:00:00`))} ${esc(f.title)} ほか ${f.dates.length - 1} 件」）</p>` : ''}${warnHtml}`,
+        body: `<p>${f.dates.length} 件の予定を登録し、${esc(people)}に知らせます。</p><p><b>${esc(when)}</b><br>${esc(f.title)}</p>${f.dates.length > 1 ? `<p class="muted small">通知は 1 人 1 通にまとめます（「${esc(dayText(f.dates[0]))} ${esc(f.title)} ほか ${f.dates.length - 1} 件」）</p>` : ''}${warnHtml}`,
         ok: '登録して知らせる',
         onOk: () => {
           const created = S.createEvents(f, u)

@@ -93,7 +93,7 @@
         .join('')}</div>`,
     )
     parts.push(
-      `<div class="qa-urgent">急ぎのとき（今日の練習に遅れる・けがをした など）は、電話でご連絡ください <a href="#/contacts">連絡先</a></div>`,
+      `<div class="qa-urgent">急ぎのとき（今日の練習に遅れる・けがをした など）は、電話でご連絡ください <a href="${ctx.menuHref('#/contacts')}">連絡先</a></div>`,
     )
     if (tab === 'faq') parts.push(faqTab(ctx))
     else if (tab === 'mine') parts.push(mineTab(ctx))
@@ -235,7 +235,7 @@
     const state = S.stateOf(q)
     // 取り下げた質問を答える側が開いた（通知から）：中身は出さない
     if (state === 'withdrawn' && !S.isAsker(u, q))
-      return `<div class="empty"><p>この質問は取り下げられました。</p><p><a href="#/qa">質問受付へ戻る</a></p></div>`
+      return `<div class="empty"><p>この質問は取り下げられました。</p><p><a href="${ctx.menuHref('#/qa')}">質問受付へ戻る</a></p></div>`
 
     const parts = []
     const left = S.askerLeftLabel(q)
