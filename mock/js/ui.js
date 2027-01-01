@@ -349,6 +349,11 @@
     const labels = club ? ['参加', '不参加'] : ['出席', '欠席']
     const who = person.id === u.id ? '自分' : person.given_name
     const open = S.canAnswer(ev, ctx.now)
+    // 中止の予定：ボタンを出さず、答えてあった出欠だけを文字で出す（attendance.md 6 章）
+    if (ev.canceled_at) {
+      const text = a && a.status ? labels[a.status === 'PRESENT' ? 0 : 1] : '未回答'
+      return `<div class="att-row"><span class="att-who">${esc(who)}</span><span>${text}</span>${a && a.status && a.memo ? `<div class="att-memo">メモ：${esc(a.memo)}</div>` : ''}</div>`
+    }
     const btn = (status, label) =>
       `<button class="att-btn ${a && a.status === status ? `on ${status === 'PRESENT' ? 'present' : 'absent'}` : ''}"
         data-action="answer" data-event="${ev.id}" data-person="${person.id}" data-status="${status}"

@@ -357,6 +357,19 @@ textarea {
   font-weight: 700;
 }
 
+/* ---- 指導者のホームの「未回答の質問が n 件あります」 ---- */
+.home-todo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 52px;
+  margin-bottom: 16px;
+  padding: 10px 14px;
+  border-radius: var(--radius);
+  background: var(--tint);
+  color: var(--primary);
+}
+
 /* ---- 出欠 ---- */
 .event-card {
   padding: 0;
