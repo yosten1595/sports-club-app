@@ -33,6 +33,15 @@
       )
     }
 
+    // 指導者：自部門の未回答の質問の数（qa.md 5.9。事務局は全体の状況に出るので、ここには出さない）
+    if (!S.isOffice(u) && S.canUseInbox(u) && scope !== 'club') {
+      const n = S.inbox(u, scope, 'waiting').length
+      if (n)
+        parts.push(
+          `<a class="home-todo" href="#/qa?tab=inbox${scopeQs(ctx).replace('?', '&')}"><span>未回答の質問が <b>${n} 件</b>あります</span><span class="chev">›</span></a>`,
+        )
+    }
+
     // 2. 次の予定：今日から 7 日、終わりが今より後のものを 5 件まで（中止も出す）
     const events = S.eventsBetween(u, scope, now, addDays(today, 7)).slice(0, 5)
     const eventsHtml = events.length
