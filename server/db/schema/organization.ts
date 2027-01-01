@@ -10,6 +10,14 @@ import {
   varchar,
 } from 'drizzle-orm/pg-core'
 import { ROLES } from '../../../shared/roles.ts'
+import {
+  activeUserId,
+  childIds,
+  coachedStudentIds,
+  isActive,
+  isOffice,
+  readPolicy,
+} from './access.ts'
 import { createdAt, primaryId, refId, timestamptz, updatedAt } from './columns.ts'
 import { users } from './users.ts'
 
@@ -22,19 +30,30 @@ export const clubSettings = pgTable(
     representativePhone: varchar('representative_phone', { length: 11 }),
     updatedAt: updatedAt(),
   },
-  (t) => [check('club_settings_single_row_check', sql`${t.id} = 1`)],
+  (t) => [
+    check('club_settings_single_row_check', sql`${t.id} = 1`),
+    readPolicy('club_settings', isActive),
+  ],
 )
 
-/** 部門。閉鎖しても行は残す（ER 図 2.9） */
-export const departments = pgTable('departments', {
-  id: primaryId(),
-  name: varchar('name', { length: 30 }).notNull().unique(),
-  representativePhone: varchar('representative_phone', { length: 11 }),
-  sortOrder: smallint('sort_order').notNull(),
-  createdAt: createdAt(),
-  updatedAt: updatedAt(),
-  closedAt: timestamptz('closed_at'),
-})
+/**
+ * 部門。閉鎖しても行は残す（ER 図 2.9）。
+ * 代表番号の列は、事務局を含めて app_user からは読めない（drizzle/0003_app_user_grants.sql）。
+ * そのため、withUser の中で列を選ばずに全部の列を読むと、エラーになる。
+ */
+export const departments = pgTable(
+  'departments',
+  {
+    id: primaryId(),
+    name: varchar('name', { length: 30 }).notNull().unique(),
+    representativePhone: varchar('representative_phone', { length: 11 }),
+    sortOrder: smallint('sort_order').notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+    closedAt: timestamptz('closed_at'),
+  },
+  (t) => [readPolicy('departments', sql`${isOffice} OR (${t.closedAt} IS NULL AND ${isActive})`)],
+)
 
 /** 所属（ユーザー × 範囲 × ロール）。クラブ会員と事務局は部門が空（ER 図 2.1） */
 export const memberships = pgTable(
@@ -59,6 +78,10 @@ export const memberships = pgTable(
       'memberships_role_scope_check',
       sql`(${t.role} IN ('CLUB_MEMBER', 'OFFICE') AND ${t.departmentId} IS NULL) OR (${t.role} IN ('COACH', 'GUARDIAN', 'STUDENT') AND ${t.departmentId} IS NOT NULL)`,
     ),
+    readPolicy(
+      'memberships',
+      sql`${isOffice} OR ${t.userId} = ${activeUserId} OR ${t.userId} IN ${childIds}`,
+    ),
   ],
 )
 
@@ -79,5 +102,9 @@ export const guardianStudents = pgTable(
     // 「子どもか」「その子の保護者はだれか」を子のほうから調べる
     index('guardian_students_student_index').on(t.studentId),
     check('guardian_students_not_self_check', sql`${t.guardianId} <> ${t.studentId}`),
+    readPolicy(
+      'guardian_students',
+      sql`${isOffice} OR ${t.guardianId} = ${activeUserId} OR ${t.studentId} = ${activeUserId} OR ${t.studentId} IN ${coachedStudentIds}`,
+    ),
   ],
 )

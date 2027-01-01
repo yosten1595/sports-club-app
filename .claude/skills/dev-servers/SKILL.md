@@ -28,7 +28,7 @@ description: 開発環境（Docker Compose の PostgreSQL・S3 互換のエミ�
    - 空いていれば何もしない。使用中なら占有しているプロセスを PID 指定で停止する。
    - 止められなかった場合は、ユーザーに伝えて判断を仰ぐ。
 4. マイグレーションを適用する（DB を作り直したとき・マイグレーションを足したとき）：`pnpm db:migrate`
-   - 接続先は `.env` の `DATABASE_URL`。`.env` がなければ `.env.example` をコピーして作る。適用済みのものは飛ばすので、何度動かしてもよい。
+   - 接続先は `.env` の `MIGRATION_DATABASE_URL`（DB の持ち主）。アプリ用のユーザー `app_user` も、`DATABASE_URL` に書いたパスワードで作る。`.env` がなければ `.env.example` をコピーして作る。適用済みのものは飛ばすので、何度動かしてもよい。
 5. Nuxt のアプリを起動する：`pnpm dev`
    - ログに `http://localhost:3000` が出ることを確かめる。ほかのポートが出たら、止めて手順 3 からやり直す。
 6. 通知・催促を確かめるときだけ、ワーカーも起動する：`pnpm worker:dev`

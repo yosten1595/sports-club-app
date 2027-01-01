@@ -1,0 +1,259 @@
+import { sql } from 'drizzle-orm'
+import pg from 'pg'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { createWithUser } from '../../../server/db/client.ts'
+import {
+  clubSettings,
+  departments,
+  guardianStudents,
+  memberships,
+  users,
+} from '../../../server/db/schema/index.ts'
+import type { Role } from '../../../shared/roles.ts'
+import { useTestDatabase } from '../../support/database.ts'
+import { createDepartment, createUser } from '../../support/factories.ts'
+
+// サーバーの処理を通さずに、アプリと同じ DB のユーザー（app_user）で直接問い合わせる。
+// 見える行は organization.md 9 章・account.md 9 章の表のとおり。
+
+const database = useTestDatabase()
+
+const DEPARTMENTS = ['サッカー', '野球', '閉鎖した部門'] as const
+type Department = (typeof DEPARTMENTS)[number]
+
+/** 登場する人と、その所属。閉鎖した部門にも、サッカーの指導者・保護者がいる */
+const PEOPLE = {
+  事務局: [['CLUB_MEMBER'], ['OFFICE']],
+  指導者: [['CLUB_MEMBER'], ['COACH', 'サッカー'], ['COACH', '閉鎖した部門']],
+  保護者: [['CLUB_MEMBER'], ['GUARDIAN', 'サッカー'], ['GUARDIAN', '閉鎖した部門']],
+  生徒: [['CLUB_MEMBER'], ['STUDENT', 'サッカー']],
+  会員: [['CLUB_MEMBER']],
+  同じ部門の保護者: [['CLUB_MEMBER'], ['GUARDIAN', 'サッカー']],
+  同じ部門の生徒: [['CLUB_MEMBER'], ['STUDENT', 'サッカー']],
+  野球の指導者: [['CLUB_MEMBER'], ['COACH', '野球']],
+  野球の保護者: [['CLUB_MEMBER'], ['GUARDIAN', '野球']],
+  野球の生徒: [['CLUB_MEMBER'], ['STUDENT', '野球']],
+  閉鎖した部門の保護者: [['CLUB_MEMBER'], ['GUARDIAN', '閉鎖した部門']],
+  閉鎖した部門の生徒: [['CLUB_MEMBER'], ['STUDENT', '閉鎖した部門']],
+  // クラブをやめると、所属が消え、やめた日時が入る。片方だけでも見えなくなることを確かめるための 2 人
+  クラブ会員の所属がない人: [['OFFICE']],
+  やめた日時が入った人: [['CLUB_MEMBER'], ['OFFICE']],
+} satisfies Record<string, [Role, Department?][]>
+type Person = keyof typeof PEOPLE
+
+const FAMILIES: [guardian: Person, child: Person][] = [
+  ['保護者', '生徒'],
+  ['同じ部門の保護者', '同じ部門の生徒'],
+  ['野球の保護者', '野球の生徒'],
+  ['閉鎖した部門の保護者', '閉鎖した部門の生徒'],
+]
+
+const everyone = Object.keys(PEOPLE) as Person[]
+const allFamilies = FAMILIES.map(([guardian, child]) => `${guardian}→${child}`)
+const rolesOf = (person: Person): [Role, Department?][] => PEOPLE[person]
+const membershipsOf = (...people: Person[]) =>
+  people.flatMap((person) => rolesOf(person).map((membership) => [person, ...membership].join(':')))
+
+const ids = {} as Record<Person, number>
+const personOf = (id: number) => everyone.find((person) => ids[person] === id) ?? `知らない人 ${id}`
+
+let pool: pg.Pool
+let withUser: ReturnType<typeof createWithUser>
+
+beforeAll(async () => {
+  pool = new pg.Pool({ connectionString: database.appUserUrl })
+  withUser = createWithUser(pool)
+
+  await database.db.insert(clubSettings).values({ name: 'みらいスポーツクラブ' })
+  const departmentIds = {} as Record<Department, number>
+  for (const name of DEPARTMENTS) {
+    const department = await createDepartment(database.db, {
+      name,
+      representativePhone: '0312345678',
+      closedAt: name === '閉鎖した部門' ? new Date() : null,
+    })
+    departmentIds[name] = department.id
+  }
+  for (const person of everyone) {
+    const deletedAt = person === 'やめた日時が入った人' ? new Date() : null
+    ids[person] = (await createUser(database.db, { deletedAt })).id
+    for (const [role, department] of rolesOf(person)) {
+      await database.db.insert(memberships).values({
+        userId: ids[person],
+        role,
+        departmentId: department ? departmentIds[department] : null,
+      })
+    }
+  }
+  await database.db
+    .insert(guardianStudents)
+    .values(FAMILIES.map(([g, c]) => ({ guardianId: ids[g], studentId: ids[c] })))
+})
+
+afterAll(() => pool.end())
+
+/** その人に見える行を、テーブルごとに読める名前で返す */
+function readAll(userId: number) {
+  return withUser(userId, async (tx) => {
+    const departmentNames = new Map(
+      (await database.db.select().from(departments)).map((d) => [d.id, d.name]),
+    )
+    return {
+      clubSettings: (await tx.select().from(clubSettings)).map((row) => row.name),
+      departments: (await tx.select({ name: departments.name }).from(departments))
+        .map((row) => row.name)
+        .sort(),
+      users: (await tx.select().from(users)).map((row) => personOf(row.id)).sort(),
+      memberships: (await tx.select().from(memberships))
+        .map((row) =>
+          [personOf(row.userId), row.role, departmentNames.get(row.departmentId ?? 0)]
+            .filter(Boolean)
+            .join(':'),
+        )
+        .sort(),
+      guardianStudents: (await tx.select().from(guardianStudents))
+        .map((row) => `${personOf(row.guardianId)}→${personOf(row.studentId)}`)
+        .sort(),
+    }
+  })
+}
+
+const NOTHING = {
+  clubSettings: [],
+  departments: [],
+  users: [],
+  memberships: [],
+  guardianStudents: [],
+}
+
+describe('ロールごとに見える行', () => {
+  const openDepartments = ['サッカー', '野球']
+  const cases: {
+    person: Person
+    departments: string[]
+    users: Person[]
+    guardianStudents: string[]
+  }[] = [
+    {
+      person: '事務局',
+      departments: [...DEPARTMENTS],
+      users: everyone,
+      guardianStudents: allFamilies,
+    },
+    {
+      // 指導している生徒の親子は見えるが、users（電話番号などを含む）は見えない。閉鎖した部門の親子も見えない
+      person: '指導者',
+      departments: openDepartments,
+      users: ['指導者'],
+      guardianStudents: ['保護者→生徒', '同じ部門の保護者→同じ部門の生徒'],
+    },
+    {
+      person: '保護者',
+      departments: openDepartments,
+      users: ['保護者', '生徒'],
+      guardianStudents: ['保護者→生徒'],
+    },
+    {
+      // 子から、保護者の users は見えない
+      person: '生徒',
+      departments: openDepartments,
+      users: ['生徒'],
+      guardianStudents: ['保護者→生徒'],
+    },
+    { person: '会員', departments: openDepartments, users: ['会員'], guardianStudents: [] },
+  ]
+
+  it.each(cases)('$person', async (expected) => {
+    expect(await readAll(ids[expected.person])).toEqual({
+      clubSettings: ['みらいスポーツクラブ'],
+      departments: expected.departments.toSorted(),
+      users: expected.users.toSorted(),
+      // 所属は、users が見える人の分だけが見える
+      memberships: membershipsOf(...expected.users).sort(),
+      guardianStudents: expected.guardianStudents.toSorted(),
+    })
+  })
+})
+
+describe('在籍中でない人', () => {
+  it('いない人の ID では、何も見えない', async () => {
+    expect(await readAll(999_999_999)).toEqual(NOTHING)
+  })
+
+  it.each<Person>(['クラブ会員の所属がない人', 'やめた日時が入った人'])(
+    '%sは、事務局の所属が残っていても、何も見えない',
+    async (person) => {
+      expect(await readAll(ids[person])).toEqual(NOTHING)
+    },
+  )
+})
+
+describe('app_user ができないこと', () => {
+  const PERMISSION_DENIED = '42501'
+
+  async function expectDenied(statement: string) {
+    const query = withUser(ids.事務局, (tx) => tx.execute(sql.raw(statement)))
+    const error = await query.then(
+      () => undefined,
+      (reason: unknown) => reason,
+    )
+    expect(error, `できてしまった：${statement}`).toBeInstanceOf(Error)
+    expect((error as Error).cause).toMatchObject({ code: PERMISSION_DENIED })
+  }
+
+  it('部門の代表番号は、事務局でも直接読めない', async () => {
+    await expectDenied('SELECT representative_phone FROM departments')
+  })
+
+  it.each([
+    ['club_settings', 'updated_at'],
+    ['departments', 'updated_at'],
+    ['users', 'updated_at'],
+    ['memberships', 'created_at'],
+    ['guardian_students', 'created_at'],
+  ])('%s は、事務局でもまだ書けない', async (table, column) => {
+    await expectDenied(`INSERT INTO ${table} DEFAULT VALUES`)
+    await expectDenied(`UPDATE ${table} SET ${column} = now()`)
+    await expectDenied(`DELETE FROM ${table}`)
+  })
+
+  it('RLS を飛ばせるユーザーではない', async () => {
+    const { rows } = await database.db.execute(
+      sql`SELECT rolsuper, rolbypassrls, rolcreaterole, rolcreatedb FROM pg_roles WHERE rolname = 'app_user'`,
+    )
+    expect(rows).toEqual([
+      { rolsuper: false, rolbypassrls: false, rolcreaterole: false, rolcreatedb: false },
+    ])
+  })
+})
+
+it('RLS を付け忘れたテーブルがない', async () => {
+  const { rows } = await database.db.execute<{ name: string }>(
+    sql`SELECT relname AS name FROM pg_class
+        WHERE relnamespace = 'public'::regnamespace AND relkind IN ('r', 'p') AND NOT relrowsecurity`,
+  )
+  expect(rows).toEqual([])
+})
+
+describe('ログイン中の人の ID の受け渡し', () => {
+  it('ID を伝えていないと 0 行。同じ接続を使い回しても、前の人の ID が残らない', async () => {
+    // 接続を 1 本だけにして、必ず同じ接続を使い回す
+    const single = new pg.Pool({ connectionString: database.appUserUrl, max: 1 })
+    const withUserOnSingle = createWithUser(single)
+    const countWithoutId = async () =>
+      (await single.query('SELECT count(*)::int AS count FROM users')).rows
+    try {
+      expect(await countWithoutId()).toEqual([{ count: 0 }])
+
+      const seen = await withUserOnSingle(ids.事務局, (tx) => tx.select().from(users))
+      expect(seen).toHaveLength(everyone.length)
+      expect(await countWithoutId()).toEqual([{ count: 0 }])
+
+      const failed = withUserOnSingle(ids.事務局, () => Promise.reject(new Error('途中で失敗')))
+      await expect(failed).rejects.toThrow('途中で失敗')
+      expect(await countWithoutId()).toEqual([{ count: 0 }])
+    } finally {
+      await single.end()
+    }
+  })
+})

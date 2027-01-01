@@ -12,6 +12,9 @@ declare module 'vitest' {
 /** マイグレーション済みの、写し元の DB。テストのファイルごとに、ここから写して使う */
 export const TEMPLATE_DATABASE = 'app_template'
 
+/** 使い捨ての PostgreSQL の中だけで使う、app_user のパスワード。記号が入っていても作れることも兼ねて確かめる */
+export const APP_USER_PASSWORD = `te'st\\pass`
+
 /** 全テストの前に 1 回だけ、使い捨ての PostgreSQL を起動する。版は docker-compose.yml と同じにする */
 export default async function setup(project: TestProject) {
   const container = await new PostgreSqlContainer('postgres:19.0')
@@ -19,7 +22,7 @@ export default async function setup(project: TestProject) {
     // 使い捨てなので、電源が切れたときのための書き込みの待ちを省いて速くする
     .withCommand(['postgres', '-c', 'fsync=off'])
     .start()
-  await migrateDatabase(container.getConnectionUri())
+  await migrateDatabase(container.getConnectionUri(), APP_USER_PASSWORD)
 
   const url = new URL(container.getConnectionUri())
   url.pathname = '/postgres'
