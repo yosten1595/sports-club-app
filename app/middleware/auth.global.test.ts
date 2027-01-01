@@ -38,11 +38,7 @@ describe('画面を開く前の確かめ', () => {
   const cases: [Person, path: string, expected: string | number][] = [
     ['未ログイン', '/', '/login'],
     ['未ログイン', '/login', '/login'],
-    [
-      '未ログイン',
-      '/calendar?scope=club&day=1',
-      '/login?redirect=/calendar?scope=club%26day=1',
-    ],
+    ['未ログイン', '/calendar?scope=club&day=1', '/login?redirect=/calendar?scope=club%26day=1'],
     ['未ログイン', '/admin', '/login?redirect=/admin'],
     // ログイン済みなら、ログイン画面ではなくホームを開く。事務局のホームは全体の状況
     ['保護者', '/login', '/'],

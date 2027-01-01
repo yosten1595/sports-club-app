@@ -37,9 +37,7 @@ async function logIn({ data }: FormSubmitEvent<{ account: string; password: stri
     class="mx-auto max-w-[26.25rem] px-4 pt-[calc(3rem+env(safe-area-inset-top))] pb-[calc(2rem+env(safe-area-inset-bottom))]"
   >
     <h1 class="mb-8 text-center text-2xl font-bold">スポーツクラブ連絡アプリ</h1>
-    <!-- method：JavaScript が動き出す前に送られても、パスワードが URL に付かないようにする -->
     <UForm
-      method="post"
       :schema="loginSchema"
       :state="state"
       :validate-on="['input']"
