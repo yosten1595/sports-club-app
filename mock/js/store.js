@@ -8,7 +8,7 @@
   'use strict'
 
   const { startOfDay, addDays, DAY } = root.U
-  const KEY = 'sports-club-mock-v7' // データの形を変えたら番号を上げる（古いデータは作り直す）
+  const KEY = 'sports-club-mock-v8' // データの形を変えたら番号を上げる（古いデータは作り直す）
   const SESSION_KEY = 'sports-club-mock-session'
   const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/
   const DATE = /^\d{4}-\d{2}-\d{2}$/
@@ -138,6 +138,13 @@
     if (isOffice(u)) return activeDepartments().map((d) => d.id)
     return [...deptRoles(u).keys()].sort((a, b) => a - b)
   }
+  /** 閉鎖した部門か（null はクラブ全体なので、閉鎖しない） */
+  const isClosedDept = (deptId) => {
+    const d = deptId == null ? null : department(deptId)
+    return !!(d && d.closed_at)
+  }
+  /** 閉鎖した部門の記録を読めるか：事務局だけ（もと指導者にも見せない。calendar-contacts.md 5.8） */
+  const canReadRecords = (u, deptId) => isOffice(u) && isClosedDept(deptId)
   /** 範囲の切り替えを出すか（部門に所属している人と事務局） */
   const showsScope = (u) => visibleDeptIds(u).length > 0
 
@@ -173,7 +180,10 @@
     if (id && visibleDeptIds(u).includes(id)) return String(id)
     return 'all'
   }
-  /** その範囲で出す部門の ID（null はクラブ全体） */
+  /** ?scope= が、その人に見られない部門（ほかの部門・閉鎖した部門・ない部門）を指しているか */
+  const isHiddenScope = (u, raw) =>
+    /^\d+$/.test(String(raw ?? '')) && !visibleDeptIds(u).includes(Number(raw))
+  /** その範囲で出す部門の ID（null はクラブ全体）。閉鎖した部門は、ID を指定したときだけ */
   function scopeDeptIds(u, scope) {
     if (scope === 'club') return [null]
     if (scope === 'all') return [null, ...visibleDeptIds(u)]
@@ -183,7 +193,9 @@
   // ---- 予定・出欠 ----
   const event = (id) => db().events.find((e) => e.id === id) || null
   const canSeeEvent = (u, ev) =>
-    ev.department_id == null || visibleDeptIds(u).includes(ev.department_id)
+    ev.department_id == null ||
+    visibleDeptIds(u).includes(ev.department_id) ||
+    canReadRecords(u, ev.department_id)
   function eventsBetween(u, scope, from, to) {
     const ids = scopeDeptIds(u, scope)
     return db()
@@ -253,20 +265,22 @@
     null
   /**
    * 見られる連絡：全体連絡は全員、部門の連絡は今その部門の人と事務局（announcement.md 5.3）。
+   * 閉鎖した部門の連絡は、事務局だけが記録として読める。
    * 参加者への連絡は、宛先の人・その部門の指導者・事務局だけ（欠席の子の家族には見せない）
    */
   function canSeeAnnouncement(u, a) {
+    if (canReadRecords(u, a.department_id)) return true
     if (a.department_id != null && !visibleDeptIds(u).includes(a.department_id)) return false
     if (a.event_action !== 'PARTICIPANTS') return true
     if (isOffice(u) || myRecipient(u, a.id)) return true
     return a.department_id != null && hasRole(u, 'COACH', a.department_id)
   }
-  /** 自分あての未読の連絡（範囲で絞る） */
+  /** 自分あての未読の連絡（範囲で絞る）。閉鎖した部門の連絡は数えない（「すべて」に入らないため） */
   function unreadAnnouncements(u, scope) {
-    const ids = scope ? scopeDeptIds(u, scope) : null
+    const ids = scopeDeptIds(u, scope || 'all')
     return db()
       .announcements.filter((a) => canSeeAnnouncement(u, a))
-      .filter((a) => !ids || ids.includes(a.department_id))
+      .filter((a) => ids.includes(a.department_id))
       .filter((a) => {
         const r = myRecipient(u, a.id)
         return r && !r.read_at
@@ -304,6 +318,9 @@
     guardians,
     deptRoles,
     visibleDeptIds,
+    isClosedDept,
+    canReadRecords,
+    isHiddenScope,
     showsScope,
     roleSummary,
     kind,

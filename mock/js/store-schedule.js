@@ -21,7 +21,9 @@
     if (S.isOffice(u)) return true
     return ev.department_id != null && S.hasRole(u, 'COACH', ev.department_id)
   }
-  const canEditEvent = (u, ev, now) => canManageEvent(u, ev) && !ended(ev, now)
+  /** 終わった予定と、閉鎖した部門の予定（記録）は変えられない */
+  const canEditEvent = (u, ev, now) =>
+    canManageEvent(u, ev) && !ended(ev, now) && !S.isClosedDept(ev.department_id)
   /** 予定を登録できる範囲（指導者は自分の部門、事務局は全体と全部門） */
   function creatableScopes(u) {
     const list = []

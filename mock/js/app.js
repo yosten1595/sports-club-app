@@ -5,6 +5,7 @@
  *   allow   … (user) => 見られるか。見られなければ 404（画面があることも知らせない。画面設計書 1.3）
  *   render  … (ctx) => HTML。ctx = { user, params, query, scope, now, path }
  *   scope   … ヘッダーに範囲の切り替えを出すか
+ *   records … 閉鎖した部門の記録を見られるか（事務局が ?scope= に閉鎖した部門を指定したとき。ctx.record に部門が入る）
  *   back    … ヘッダーに「←」を出すか
  *   public  … ログインしなくても開けるか（ログイン中に開くとホームへ移す）
  *   anyone  … public の画面を、ログイン中でもそのまま開く（招待からの登録）
@@ -112,11 +113,24 @@
 
     const ctx = { user, params, query, path, now: new Date() }
     if (user) ctx.scope = S.normalizeScope(user, query.scope)
+    // 見られない部門が範囲に指定されたら 404。閉鎖した部門は、事務局が記録の画面で開いたときだけ出す
+    let hiddenScope = false
+    const allowed = found && (!found.allow || (user && found.allow(user, ctx)))
+    if (user && allowed && found.scope && S.isHiddenScope(user, query.scope)) {
+      const id = Number(query.scope)
+      if (found.records && S.canReadRecords(user, id)) {
+        ctx.record = S.department(id)
+        ctx.scope = String(id)
+      } else hiddenScope = true
+    }
 
     let html
     let title
     let shown = false // 画面を出せたか（404 でないか）
-    if (found && (!user || !found.allow || found.allow(user, ctx))) {
+    if (hiddenScope) {
+      html = notFound(ctx, `#${path}`)
+      title = 'ページが見つかりません'
+    } else if (found && (!user || !found.allow || found.allow(user, ctx))) {
       const body = found.render(ctx)
       if (body == null) {
         html = notFound(ctx)
@@ -143,8 +157,12 @@
     currentKey = key
   }
 
-  function notFound(ctx) {
-    const body = `<div class="empty"><div class="empty-big">404</div><p>ページが見つかりません。</p><p><a href="#/">ホームへ戻る</a></p></div>`
+  /** allHref：範囲が見られない部門だったとき、同じ画面を「すべて」で開くリンク（calendar-contacts.md 11 章） */
+  function notFound(ctx, allHref) {
+    const back = allHref
+      ? `<p>見つかりませんでした。</p><p><a href="${esc(allHref)}">すべてに戻る</a></p>`
+      : '<p>ページが見つかりません。</p><p><a href="#/">ホームへ戻る</a></p>'
+    const body = `<div class="empty"><div class="empty-big">404</div>${back}</div>`
     return ctx.user ? UI.shell(ctx, { title: 'ページが見つかりません', back: true }, body) : body
   }
 

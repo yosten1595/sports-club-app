@@ -59,7 +59,21 @@
     return tabs
   }
 
+  /** 閉鎖した部門の記録：質問か Q&A を、読むだけの形で出す（UC-QA-08） */
+  function recordPage(ctx) {
+    const tab = ctx.query.tab === 'faq' ? 'faq' : 'inbox'
+    const head = UI.recordHead(ctx.record, tab)
+    if (tab === 'faq') return head + faqTab(ctx)
+    const list = S.recordQuestions(ctx.user, ctx.record.id)
+    return (
+      head +
+      (list.map((q) => questionCard(ctx, q, { asker: true })).join('') ||
+        '<div class="empty-line">質問はありません</div>')
+    )
+  }
+
   function qaPage(ctx) {
+    if (ctx.record) return recordPage(ctx)
     const u = ctx.user
     const tabs = tabsFor(u)
     const tab = tabs.some(([id]) => id === ctx.query.tab) ? ctx.query.tab : tabs[0][0]
@@ -129,7 +143,7 @@
     const ids = S.scopeDeptIds(u, ctx.scope)
     const open = Number(ctx.query.open)
     const parts = []
-    if (S.editableFaqScopes(u).length) {
+    if (!ctx.record && S.editableFaqScopes(u).length) {
       const dept = /^\d+$/.test(ctx.scope) ? ctx.scope : ctx.scope === 'club' ? 'club' : ''
       parts.push(
         `<div class="btn-row"><button class="btn-sub btn-inline" data-action="faq-new" data-dept="${dept}">＋ Q&A</button></div>`,
@@ -167,7 +181,7 @@
       )
     }
     if (!any && ids.length > 1) parts.push('<div class="empty-line">Q&A はまだありません</div>')
-    parts.push(askButtons(u))
+    if (!ctx.record) parts.push(askButtons(u))
     return parts.join('')
   }
 
@@ -225,6 +239,8 @@
 
     const parts = []
     const left = S.askerLeftLabel(q)
+    const closed = S.isClosedDept(q.department_id)
+    parts.push(UI.closedBanner(q.department_id))
     parts.push(`
       <div class="detail-head q-head">
         <div class="card-top">${stateBadge(q)}${qScopeBadge(q.department_id)}<span class="muted">${q.department_id == null ? '事務局への問い合わせ' : '指導者への質問'}</span></div>
@@ -255,7 +271,7 @@
       if (links || btn) parts.push(`<div class="q-faq">${links}${btn}</div>`)
     }
 
-    parts.push(composer(u, q))
+    if (!closed) parts.push(composer(u, q)) // 閉鎖した部門は、上の帯で書き込めないことを伝える
 
     const btns = []
     if (S.canResolve(u, q))
@@ -667,7 +683,13 @@
   })
 
   const notChild = (u) => !S.isChild(u)
-  App.route('/qa', { title: '質問・Q&A', scope: true, allow: notChild, render: qaPage })
+  App.route('/qa', {
+    title: '質問・Q&A',
+    scope: true,
+    records: true,
+    allow: notChild,
+    render: qaPage,
+  })
   App.route('/questions/:id', {
     title: '質問・問い合わせ',
     back: true,

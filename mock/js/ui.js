@@ -5,7 +5,8 @@
 ;(function (root) {
   'use strict'
 
-  const { esc, md, hm, mdhm, relDay, sameDay, startOfDay, DAY } = root.U
+  const { esc, md, ymd, hm, mdhm, relDay, sameDay, startOfDay, DAY } = root.U
+  const { dateOnly } = root.MockData
   const S = root.Store
 
   // 部門の色：部門を作った順に 8 色をくり返す（calendar-contacts.md 5.6）
@@ -29,11 +30,50 @@
     return DEPT_COLORS[ids.indexOf(deptId) % DEPT_COLORS.length]
   }
 
-  /** 範囲の印：[★全体] / [サッカー] */
+  /** 範囲の印：[★全体] / [サッカー] / [卓球（閉鎖）] */
   function scopeBadge(deptId) {
-    const label = deptId == null ? '★全体' : S.department(deptId).short
+    const label =
+      deptId == null
+        ? '★全体'
+        : `${S.department(deptId).short}${S.isClosedDept(deptId) ? '（閉鎖）' : ''}`
     return `<span class="badge" style="background:${deptColor(deptId)}">${esc(label)}</span>`
   }
+
+  // ---- 閉鎖した部門の記録（calendar-contacts.md 5.8） ----
+  /** 記録の画面の URL。カレンダーは、閉鎖した日のある月を開く */
+  const recordHref = (d, tab) =>
+    ({
+      calendar: `#/calendar?scope=${d.id}&d=${dateOnly(d.closed_at)}`,
+      announcements: `#/announcements?scope=${d.id}`,
+      inbox: `#/qa?tab=inbox&scope=${d.id}`,
+      faq: `#/qa?tab=faq&scope=${d.id}`,
+    })[tab]
+  const RECORD_TABS = [
+    ['calendar', '予定'],
+    ['announcements', '連絡'],
+    ['inbox', '質問'],
+    ['faq', 'Q&A'],
+  ]
+  /** 記録の画面の上：「卓球部門（閉鎖）の記録」・一覧に戻る・予定と連絡と質問と Q&A の切り替え */
+  function recordHead(d, tab) {
+    return `
+      <div class="record-head">
+        <a href="#/admin/departments?tab=closed">← 閉鎖した部門の一覧に戻る</a>
+        <h2 class="record-title">${esc(d.name)}（閉鎖）の記録</h2>
+        <div class="muted small">${ymd(d.closed_at)} に閉鎖しました。見るだけで、変えることはできません</div>
+        <div class="segmented small-seg" role="tablist">
+          ${RECORD_TABS.map(
+            ([id, label]) =>
+              `<a role="tab" aria-selected="${id === tab}" class="${id === tab ? 'on' : ''}" href="${esc(recordHref(d, id))}">${esc(label)}</a>`,
+          ).join('')}
+        </div>
+      </div>`
+  }
+  /** 詳細の画面の上の帯（閉鎖した部門のものだけ） */
+  const closedBanner = (deptId) =>
+    S.isClosedDept(deptId)
+      ? '<div class="banner closed-banner">この部門は閉鎖されています（記録を見るだけ）</div>'
+      : ''
 
   // ---- メニュー（画面設計書 1.5） ----
   function tabsFor(u) {
@@ -133,7 +173,8 @@
     const tabs = tabsFor(u)
     const unread = S.unreadAnnouncements(u).length // 下のタブの「連絡」の数（未読の連絡）
     const bell = S.unreadNotificationCount(u) // ベルの数（通知の一覧の未読。notification.md 5.8）
-    const scopeSelect = route.scope && S.showsScope(u) ? scopeSelector(ctx) : ''
+    // 閉鎖した部門の記録では出さない（選択肢に閉鎖した部門がないため）
+    const scopeSelect = route.scope && S.showsScope(u) && !ctx.record ? scopeSelector(ctx) : ''
     const back = route.back
       ? `<button class="icon-btn" data-action="back" aria-label="戻る">←</button>`
       : '<span class="icon-spacer"></span>'
@@ -484,6 +525,9 @@
     isModalOpen,
     deptColor,
     scopeBadge,
+    recordHref,
+    recordHead,
+    closedBanner,
     tabsFor,
     moreItemsFor,
     qaCount,

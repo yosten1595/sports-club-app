@@ -22,8 +22,10 @@
     const today = startOfDay(ctx.now)
     const selected = parseDay(ctx.query.d) || today
     const body = view === 'week' ? weekView(ctx, selected) : monthView(ctx, selected)
-    const canCreate = S.creatableScopes(u).length > 0
+    // 閉鎖した部門の記録（ctx.record）では「＋ 予定」を出さない
+    const canCreate = !ctx.record && S.creatableScopes(u).length > 0
     return `
+      ${ctx.record ? UI.recordHead(ctx.record, 'calendar') : ''}
       <div class="cal-bar">
         <div class="segmented small-seg" role="tablist">
           <a role="tab" class="${view === 'month' ? 'on' : ''}" href="${link(ctx, { view: 'month' })}">月</a>
@@ -193,5 +195,5 @@
       <p class="muted small">帯を押すと予定の詳細を開きます。日付を押すと月の表示に戻ります。</p>`
   }
 
-  App.route('/calendar', { title: 'カレンダー', scope: true, render: calendar })
+  App.route('/calendar', { title: 'カレンダー', scope: true, records: true, render: calendar })
 })(window)

@@ -9,18 +9,13 @@
 ;(function (root) {
   'use strict'
 
-  const { esc, md, hm } = root.U
+  const { esc, md, ymd, hm } = root.U
   const S = root.Store
   const UI = root.UI
   const App = root.App
   const F = root.Forms
 
   const office = (u) => S.isOffice(u)
-  const pad = (n) => String(n).padStart(2, '0')
-  const ymd = (iso) => {
-    const d = new Date(iso)
-    return `${d.getFullYear()}/${pad(d.getMonth() + 1)}/${pad(d.getDate())}`
-  }
   const phoneText = (p) => (p ? S.formatPhone(p) : '<span class="muted">未登録</span>')
   /** できないときの文（organization.md 11 章・account.md 11 章） */
   const ERR = {
@@ -127,7 +122,7 @@
             return `
             <div class="card pad dept-row">
               <div class="dept-row-main"><b>${esc(d.name)}</b><span class="muted small">${ymd(d.closed_at)} 閉鎖・所属していた人 ${n} 人</span></div>
-              <div class="btn-row"><button class="btn-sub btn-small" data-action="dept-records" data-id="${d.id}">記録を見る</button><button class="btn-sub btn-small" data-action="dept-reopen" data-id="${d.id}">再開</button></div>
+              <div class="btn-row"><a class="btn-sub btn-small" href="${esc(UI.recordHref(d, 'calendar'))}">記録を見る</a><button class="btn-sub btn-small" data-action="dept-reopen" data-id="${d.id}">再開</button></div>
             </div>`
           return `
             <div class="card pad dept-row">
@@ -276,15 +271,6 @@
         UI.toast(`${d.name}を再開しました`)
         App.go('#/admin/departments')
       },
-    })
-  })
-  App.action('dept-records', (el) => {
-    const d = S.department(Number(el.dataset.id))
-    UI.dialog({
-      title: `${d.name}（閉鎖）の記録`,
-      body: '<p>🚧 閉鎖した部門の記録（その部門だけのカレンダー・予定の詳細・連絡・質問を、事務局が読むだけで見る画面）は、次の PR で作ります。</p>',
-      ok: 'OK',
-      cancel: false,
     })
   })
 
