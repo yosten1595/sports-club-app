@@ -47,3 +47,37 @@ jobs:
 
       - name: Check docker-compose.yml
         run: docker compose config -q
+
+  # 本物のブラウザで、主な流れを確かめる。quality-check と並べて動かし、待ち時間を短くする
+  e2e:
+    name: e2e
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26.15.1
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install browsers
+        run: pnpm exec playwright install --with-deps chromium webkit
+
+      - name: E2E test
+        run: pnpm test:e2e
+
+      # 失敗したときの画面と操作の記録。中身は、テストが作った偽のデータだけ
+      - name: Upload report
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report
+          path: playwright-report/
+          if-no-files-found: ignore
+          retention-days: 7
