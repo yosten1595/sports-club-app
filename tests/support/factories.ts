@@ -8,7 +8,7 @@ type NewUser = typeof users.$inferInsert
 type NewDepartment = typeof departments.$inferInsert
 
 /** 一意の値がほかのテストとぶつからないようにする、短い英数字 */
-const uniqueText = () => randomUUID().replaceAll('-', '').slice(0, 12)
+export const uniqueText = () => randomUUID().replaceAll('-', '').slice(0, 12)
 
 /** 決まりに合った利用者の値。確かめたい所だけを values で変える */
 export function userValues(values: Partial<NewUser> = {}): NewUser {

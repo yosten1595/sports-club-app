@@ -31,6 +31,7 @@ description: 開発環境（Docker Compose の PostgreSQL・S3 互換のエミ�
 4. マイグレーションを適用する（DB を作り直したとき・マイグレーションを足したとき）：`pnpm db:migrate`
    - 接続先は `.env` の `MIGRATION_DATABASE_URL`（DB の持ち主）。アプリ用のユーザー `app_user`・ログイン用のユーザー `app_auth` も、`DATABASE_URL`・`AUTH_DATABASE_URL` に書いたパスワードで作る。`.env` がなければ `.env.example` をコピーして作る。適用済みのものは飛ばすので、何度動かしてもよい。
    - デモの人を入れる（利用者が 1 人もいないときだけ入る）：`pnpm db:seed`。パスワードはすべて `password123`。事務局 `jimu@example.com`・指導者 `coach@example.com`・保護者 `parent@example.com`・子 `sakura01`・会員 `member@example.com`
+   - 事務局が 1 人もいない DB で、最初の事務局を招待する：`pnpm office:invite <メールアドレス>`（メールは Mailpit に届く。デモの人を入れた DB では、事務局がいるので何もしない）
 5. Nuxt のアプリを起動する：`pnpm dev`
    - ログに `http://localhost:3000` が出ることを確かめる。ほかのポートが出たら、止めて手順 3 からやり直す。
 6. 通知・催促を確かめるときだけ、ワーカーも起動する：`pnpm worker:dev`

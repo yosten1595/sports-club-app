@@ -649,6 +649,8 @@ erDiagram
 | verifications | インデックス `(identifier)` | 再設定のリンクを探す |
 | rate_limits | インデックス `(expires_at)` | 期限を過ぎた行を消す |
 | invitations | 部分一意インデックス `(email) WHERE accepted_at IS NULL AND revoked_at IS NULL` | 同じアドレスへの招待を 1 つだけにする |
+| invitations | チェック制約：`email` は小文字だけ | 大文字・小文字だけが違う招待を 2 つ作らない |
+| invitations | 一意制約 `(token_hash)` | リンクから招待を探す |
 | invitations | チェック制約：ロールと部門の組み合わせ（memberships と同じ）。`guardian_id` があるのは `role IN ('STUDENT', 'CLUB_MEMBER')` のときだけ | 間違った組み合わせの招待を作らない |
 | users | `name_kana`・`name` に pg_trgm の GIN インデックス（ユーザー検索を作るときに足す） | 入力中の候補表示（部分一致）を速くする |
 | memberships | 一意制約 `(user_id, department_id, role)`。部門が NULL の行用に部分一意インデックス `(user_id, role) WHERE department_id IS NULL` | 同じ所属を二重に付けない（NULL は一意制約で重複を防げないため） |
