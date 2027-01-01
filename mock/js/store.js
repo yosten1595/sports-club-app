@@ -8,7 +8,7 @@
   'use strict'
 
   const { startOfDay, addDays, DAY } = root.U
-  const KEY = 'sports-club-mock-v8' // データの形を変えたら番号を上げる（古いデータは作り直す）
+  const KEY = 'sports-club-mock-v9' // データの形を変えたら番号を上げる（古いデータは作り直す）
   const SESSION_KEY = 'sports-club-mock-session'
   const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/
   const DATE = /^\d{4}-\d{2}-\d{2}$/
@@ -67,6 +67,11 @@
     localStorage.removeItem(KEY)
     load()
   }
+
+  // 別のタブで変えたら、このタブのデータも新しくする（事務局がグループから外した、などが開いている画面に届くように）
+  window.addEventListener('storage', (e) => {
+    if (e.key === KEY && e.newValue) state = JSON.parse(e.newValue)
+  })
 
   const db = () => state.db
 

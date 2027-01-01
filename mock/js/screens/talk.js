@@ -2,7 +2,7 @@
  * SCR-30 トーク一覧（/talk）・SCR-31 トーク（/talk/:id）・SCR-32 ユーザーを探す（/talk/search）・
  * SCR-33 お気に入り（/talk/favorites）
  * 決まり：message.md 5 章・6 章、通報は report.md 5.2、画面設計書 SCR-30〜33
- * グループの管理（SCR-56）と通報への対応（SCR-57・58）、全体の知らせ方（SCR-40）は 6 つ目の PR で作る。
+ * グループの管理（SCR-56）と通報への対応（SCR-57・58）は moderation.js、全体の知らせ方（SCR-40）は settings.js。
  */
 ;(function (root) {
   'use strict'

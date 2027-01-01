@@ -2739,3 +2739,117 @@ button.user-main:hover {
   background: #e9ecef;
   color: var(--text);
 }
+
+/* ---- トークの管理・送れなかった通知（6 つ目の 3 回目の PR） ---- */
+.grp-row,
+.rep-row {
+  display: grid;
+  gap: 4px;
+  padding: 12px;
+}
+.nf-row {
+  display: grid;
+  gap: 4px;
+}
+.grp-member {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+.grp-member:last-child {
+  border-bottom: none;
+}
+.grp-member .btn-sub {
+  flex: none;
+}
+.grp-picker .pick-list {
+  display: flex;
+  flex-direction: column;
+}
+.grp-picker .pick-item:disabled {
+  background: #f1f3f5;
+  cursor: default;
+}
+.grp-bulk {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+.grp-bulk select {
+  flex: 1;
+  min-width: 0;
+}
+.grp-bulk .btn-sub {
+  flex: none;
+  white-space: nowrap;
+}
+.grp-chosen {
+  margin-top: 8px;
+}
+.grp-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+.grp-chip {
+  display: inline-flex;
+  align-items: center;
+  padding-left: 10px;
+  border-radius: 999px;
+  background: #e7f5ff;
+  font-size: 0.875rem;
+}
+.grp-chip button {
+  min-width: 36px;
+  min-height: 36px;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+}
+.rep-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.rep-status select {
+  min-height: 40px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  font-size: 1rem;
+}
+.rep-comment,
+.rep-note {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.rep-thread {
+  padding: 8px 12px 12px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.rep-thread .msg.reported .msg-bubble {
+  background: #fff3bf;
+  border: 2px solid #e67700;
+}
+.rep-marks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  margin: 2px 0 0 4px;
+  font-size: 0.8125rem;
+}
+.rep-mark {
+  color: #a34700;
+}
+.rep-state {
+  color: var(--urgent);
+}

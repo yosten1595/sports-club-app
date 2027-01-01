@@ -329,7 +329,7 @@
     return {}
   }
 
-  // ---- 通報する（report.md 5.2。通報への対応は 6 つ目の PR） ----
+  // ---- 通報する（report.md 5.2。通報への対応は store-moderation.js） ----
   const reportedByMe = (u, m) =>
     db().reports.some((r) => r.message_id === m.id && r.reporter_id === u.id)
   function reportBlock(u, c, m) {
@@ -342,7 +342,7 @@
     return null
   }
   const canReport = (u, c, m) => !reportBlock(u, c, m)
-  const REPORT_REASONS = { HARASSMENT: '嫌がらせ', PERSONAL_INFO: '個人情報', OTHER: 'その他' }
+  const REPORT_REASONS = { HARASSMENT: '嫌がらせ', PRIVACY: '個人情報', OTHER: 'その他' }
   function report(u, c, m, f) {
     const block = reportBlock(u, c, m)
     if (block) return { error: block }
@@ -355,6 +355,7 @@
       fields.comment = 'ひとことを 500 文字以内で入力してください'
     if (Object.keys(fields).length) return { error: 'VALIDATION_ERROR', fields }
     const r = memberRow(c, u.id)
+    const now = nowIso()
     db().reports.push({
       id: nextId(db().reports),
       message_id: m.id,
@@ -364,7 +365,8 @@
       status: 'OPEN',
       // 前の端：通報した人がそのとき見られた範囲（report.md 5.3）
       context_from_message_id: c.type === 'GROUP' ? r.joined_after_message_id || 0 : 0,
-      created_at: nowIso(),
+      created_at: now,
+      updated_at: now,
     })
     const rep = db().reports[db().reports.length - 1]
     // 事務局に知らせる（通報された本人を除く。中身は入れない。report.md 5.7）

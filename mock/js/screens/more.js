@@ -1,8 +1,5 @@
 /*
- * 「その他」（事務局は「管理」）のメニューと、まだ作っていない画面
- * まだ作っていない画面も、見られる人（allow）は本番の決まりどおりにしておく。
- * 見られない人が URL を直接開くと 404 になる（画面設計書 1.2・1.3）。
- * 画面を作った PR で、ここから消して screens/ に足す。
+ * 「その他」（事務局は「管理」）のメニュー（画面設計書 1.5）。スマートフォンの下のタブから開く。
  */
 ;(function (root) {
   'use strict'
@@ -28,35 +25,4 @@
         )
         .join(''),
   })
-
-  const office = (u) => S.isOffice(u)
-
-  const PR = {
-    6: '6 つ目の 3 回目の PR（トークの管理・送れなかった通知）',
-  }
-
-  // [URL, 画面ID, 画面名, PR, 見られる人, 戻るボタン, 範囲の切り替え]
-  const LATER = [
-    ['/admin/groups', 'SCR-56', 'グループの管理', 6, office, true],
-    ['/admin/reports', 'SCR-57', '通報の一覧', 6, office, true],
-    ['/admin/reports/:id', 'SCR-58', '通報の詳細', 6, office, true],
-    ['/admin/notification-failures', 'SCR-60', '送れなかった通知', 6, office, true],
-  ]
-
-  for (const [path, id, name, pr, allow, back, scope] of LATER) {
-    App.route(path, {
-      title: name,
-      allow,
-      back: !!back,
-      scope: !!scope,
-      later: true,
-      render: () => `
-        <div class="empty">
-          <div class="empty-big">🚧</div>
-          <p><strong>${esc(id)} ${esc(name)}</strong></p>
-          <p>この画面は、${esc(PR[pr])}で作ります。</p>
-          <p><a href="${App.homeHash(S.currentUser())}">ホームへ戻る</a></p>
-        </div>`,
-    })
-  }
 })(window)
