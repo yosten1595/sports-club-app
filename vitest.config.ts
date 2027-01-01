@@ -13,6 +13,15 @@ export default defineConfig({
           environment: 'node',
         },
       },
+      {
+        // サーバー・DB（Testcontainers の使い捨ての PostgreSQL。Docker が必要）
+        test: {
+          name: 'server',
+          include: ['tests/server/**/*.test.ts'],
+          environment: 'node',
+          globalSetup: ['tests/support/postgres.ts'],
+        },
+      },
       await defineVitestProject({
         // 画面の部品・画面（Nuxt の環境で動かす）
         test: {
