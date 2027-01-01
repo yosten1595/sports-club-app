@@ -418,7 +418,8 @@ erDiagram
         varchar status "PENDING/SENT/FAILED/SKIPPED"
         smallint attempts "送った回数"
         timestamptz next_attempt_at
-        timestamptz sent_at
+        timestamptz last_attempt_at "最後に送った日時（失敗も含む） NULL可"
+        timestamptz sent_at "送れた日時 NULL可"
         varchar failure_reason "TEMPORARY/INVALID_ADDRESS/REJECTED NULL可"
         timestamptz resolved_at "事務局が対応済み NULL可"
         timestamptz created_at
