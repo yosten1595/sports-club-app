@@ -69,13 +69,9 @@
         "accounts_user_id_users_id_fk": {
           "name": "accounts_user_id_users_id_fk",
           "tableFrom": "accounts",
-          "columnsFrom": [
-            "user_id"
-          ],
+          "columnsFrom": ["user_id"],
           "tableTo": "users",
-          "columnsTo": [
-            "id"
-          ],
+          "columnsTo": ["id"],
           "onUpdate": "no action",
           "onDelete": "no action"
         }
@@ -84,17 +80,12 @@
       "uniqueConstraints": {
         "accounts_provider_account_unique": {
           "name": "accounts_provider_account_unique",
-          "columns": [
-            "provider_id",
-            "account_id"
-          ],
+          "columns": ["provider_id", "account_id"],
           "nullsNotDistinct": false
         },
         "accounts_user_unique": {
           "name": "accounts_user_unique",
-          "columns": [
-            "user_id"
-          ],
+          "columns": ["user_id"],
           "nullsNotDistinct": false
         }
       },
@@ -103,9 +94,7 @@
           "name": "accounts_auth",
           "as": "PERMISSIVE",
           "for": "SELECT",
-          "to": [
-            "app_auth"
-          ],
+          "to": ["app_auth"],
           "using": "true"
         }
       },
@@ -166,9 +155,7 @@
           "name": "rate_limits_auth",
           "as": "PERMISSIVE",
           "for": "ALL",
-          "to": [
-            "app_auth"
-          ],
+          "to": ["app_auth"],
           "using": "true",
           "withCheck": "true"
         }
@@ -263,13 +250,9 @@
         "sessions_user_id_users_id_fk": {
           "name": "sessions_user_id_users_id_fk",
           "tableFrom": "sessions",
-          "columnsFrom": [
-            "user_id"
-          ],
+          "columnsFrom": ["user_id"],
           "tableTo": "users",
-          "columnsTo": [
-            "id"
-          ],
+          "columnsTo": ["id"],
           "onUpdate": "no action",
           "onDelete": "no action"
         }
@@ -278,9 +261,7 @@
       "uniqueConstraints": {
         "sessions_token_unique": {
           "name": "sessions_token_unique",
-          "columns": [
-            "token"
-          ],
+          "columns": ["token"],
           "nullsNotDistinct": false
         }
       },
@@ -289,9 +270,7 @@
           "name": "sessions_auth",
           "as": "PERMISSIVE",
           "for": "ALL",
-          "to": [
-            "app_auth"
-          ],
+          "to": ["app_auth"],
           "using": "true",
           "withCheck": "true"
         }
@@ -339,18 +318,14 @@
           "name": "club_settings_select",
           "as": "PERMISSIVE",
           "for": "SELECT",
-          "to": [
-            "app_user"
-          ],
+          "to": ["app_user"],
           "using": "(SELECT app.active_user_id()) IS NOT NULL"
         },
         "club_settings_auth": {
           "name": "club_settings_auth",
           "as": "PERMISSIVE",
           "for": "SELECT",
-          "to": [
-            "app_auth"
-          ],
+          "to": ["app_auth"],
           "using": "true"
         }
       },
@@ -428,9 +403,7 @@
       "uniqueConstraints": {
         "departments_name_unique": {
           "name": "departments_name_unique",
-          "columns": [
-            "name"
-          ],
+          "columns": ["name"],
           "nullsNotDistinct": false
         }
       },
@@ -439,9 +412,7 @@
           "name": "departments_select",
           "as": "PERMISSIVE",
           "for": "SELECT",
-          "to": [
-            "app_user"
-          ],
+          "to": ["app_user"],
           "using": "(SELECT app.is_office()) OR (\"departments\".\"closed_at\" IS NULL AND (SELECT app.active_user_id()) IS NOT NULL)"
         }
       },
@@ -493,26 +464,18 @@
         "guardian_students_guardian_id_users_id_fk": {
           "name": "guardian_students_guardian_id_users_id_fk",
           "tableFrom": "guardian_students",
-          "columnsFrom": [
-            "guardian_id"
-          ],
+          "columnsFrom": ["guardian_id"],
           "tableTo": "users",
-          "columnsTo": [
-            "id"
-          ],
+          "columnsTo": ["id"],
           "onUpdate": "no action",
           "onDelete": "no action"
         },
         "guardian_students_student_id_users_id_fk": {
           "name": "guardian_students_student_id_users_id_fk",
           "tableFrom": "guardian_students",
-          "columnsFrom": [
-            "student_id"
-          ],
+          "columnsFrom": ["student_id"],
           "tableTo": "users",
-          "columnsTo": [
-            "id"
-          ],
+          "columnsTo": ["id"],
           "onUpdate": "no action",
           "onDelete": "no action"
         }
@@ -520,10 +483,7 @@
       "compositePrimaryKeys": {
         "guardian_students_guardian_id_student_id_pk": {
           "name": "guardian_students_guardian_id_student_id_pk",
-          "columns": [
-            "guardian_id",
-            "student_id"
-          ]
+          "columns": ["guardian_id", "student_id"]
         }
       },
       "uniqueConstraints": {},
@@ -532,9 +492,7 @@
           "name": "guardian_students_select",
           "as": "PERMISSIVE",
           "for": "SELECT",
-          "to": [
-            "app_user"
-          ],
+          "to": ["app_user"],
           "using": "(SELECT app.is_office()) OR \"guardian_students\".\"guardian_id\" = (SELECT app.active_user_id()) OR \"guardian_students\".\"student_id\" = (SELECT app.active_user_id()) OR \"guardian_students\".\"student_id\" IN (SELECT app.coached_student_ids())"
         }
       },
@@ -642,26 +600,18 @@
         "memberships_user_id_users_id_fk": {
           "name": "memberships_user_id_users_id_fk",
           "tableFrom": "memberships",
-          "columnsFrom": [
-            "user_id"
-          ],
+          "columnsFrom": ["user_id"],
           "tableTo": "users",
-          "columnsTo": [
-            "id"
-          ],
+          "columnsTo": ["id"],
           "onUpdate": "no action",
           "onDelete": "no action"
         },
         "memberships_department_id_departments_id_fk": {
           "name": "memberships_department_id_departments_id_fk",
           "tableFrom": "memberships",
-          "columnsFrom": [
-            "department_id"
-          ],
+          "columnsFrom": ["department_id"],
           "tableTo": "departments",
-          "columnsTo": [
-            "id"
-          ],
+          "columnsTo": ["id"],
           "onUpdate": "no action",
           "onDelete": "no action"
         }
@@ -670,11 +620,7 @@
       "uniqueConstraints": {
         "memberships_user_department_role_unique": {
           "name": "memberships_user_department_role_unique",
-          "columns": [
-            "user_id",
-            "department_id",
-            "role"
-          ],
+          "columns": ["user_id", "department_id", "role"],
           "nullsNotDistinct": false
         }
       },
@@ -683,18 +629,14 @@
           "name": "memberships_select",
           "as": "PERMISSIVE",
           "for": "SELECT",
-          "to": [
-            "app_user"
-          ],
+          "to": ["app_user"],
           "using": "(SELECT app.is_office()) OR \"memberships\".\"user_id\" = (SELECT app.active_user_id()) OR \"memberships\".\"user_id\" IN (SELECT app.child_ids())"
         },
         "memberships_auth": {
           "name": "memberships_auth",
           "as": "PERMISSIVE",
           "for": "SELECT",
-          "to": [
-            "app_auth"
-          ],
+          "to": ["app_auth"],
           "using": "true"
         }
       },
@@ -822,16 +764,12 @@
       "uniqueConstraints": {
         "users_email_unique": {
           "name": "users_email_unique",
-          "columns": [
-            "email"
-          ],
+          "columns": ["email"],
           "nullsNotDistinct": false
         },
         "users_login_id_unique": {
           "name": "users_login_id_unique",
-          "columns": [
-            "login_id"
-          ],
+          "columns": ["login_id"],
           "nullsNotDistinct": false
         }
       },
@@ -840,18 +778,14 @@
           "name": "users_select",
           "as": "PERMISSIVE",
           "for": "SELECT",
-          "to": [
-            "app_user"
-          ],
+          "to": ["app_user"],
           "using": "(SELECT app.is_office()) OR \"users\".\"id\" = (SELECT app.active_user_id()) OR \"users\".\"id\" IN (SELECT app.child_ids())"
         },
         "users_auth": {
           "name": "users_auth",
           "as": "PERMISSIVE",
           "for": "SELECT",
-          "to": [
-            "app_auth"
-          ],
+          "to": ["app_auth"],
           "using": "true"
         }
       },
