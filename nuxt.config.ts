@@ -2,7 +2,21 @@
 export default defineNuxtConfig({
   compatibilityDate: '2026-12-19',
   devtools: { enabled: true },
-  modules: ['@nuxt/eslint', '@nuxt/test-utils/module'],
+  modules: ['@nuxt/eslint', '@nuxt/test-utils/module', '@nuxt/ui'],
+  css: ['~/assets/css/main.css'],
+  ui: {
+    // 字体は main.css で、自分のサーバーから配る（画面設計書 1.6）。外から取りに行く @nuxt/fonts は使わない
+    fonts: false,
+    // 暗い配色は作らない
+    colorMode: false,
+  },
+  icon: {
+    // 使う印だけをアプリに入れる。見つからなくても、外のサーバー（Iconify）には取りに行かない
+    fallbackToApi: false,
+    clientBundle: {
+      scan: { globInclude: ['app/**/*.vue', 'shared/**/*.ts'], globExclude: ['**/*.test.ts'] },
+    },
+  },
   app: {
     head: {
       htmlAttrs: { lang: 'ja' },
