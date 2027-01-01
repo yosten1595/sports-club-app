@@ -22,7 +22,8 @@ export default defineNuxtConfig({
   app: {
     head: {
       htmlAttrs: { lang: 'ja' },
-      title: 'スポーツクラブ連絡アプリ',
+      // ブラウザのタブの題名。画面名は layouts/default.vue と login.vue が入れる
+      titleTemplate: '%s - クラブ連絡アプリ',
       meta: [
         { name: 'viewport', content: 'width=device-width, initial-scale=1, viewport-fit=cover' },
       ],

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // SCR-40 設定。名前・携帯番号・通知の設定は、それぞれの実装で足す
-definePageMeta({ title: '設定' })
+definePageMeta({ title: '設定', back: true })
 
 const toast = useToast()
 const sending = ref(false)

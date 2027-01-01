@@ -1,5 +1,6 @@
 import { renderSuspended } from '@nuxt/test-utils/runtime'
-import { screen, within } from '@testing-library/vue'
+import userEvent from '@testing-library/user-event'
+import { cleanup, screen, waitFor, within } from '@testing-library/vue'
 import { afterEach, beforeAll, describe, expect, it } from 'vitest'
 import type { Viewer } from '#shared/navigation'
 import DefaultLayout from './default.vue'
@@ -11,7 +12,7 @@ const GUARDIAN: Viewer = {
 }
 const CHILD: Viewer = { roles: ['CLUB_MEMBER', 'STUDENT'], isChild: true, hasChildren: false }
 
-async function open(path: string, viewer: Viewer | null, title?: string) {
+async function open(path: string, viewer: Me | null, title?: string) {
   useViewer().value = viewer
   await renderSuspended(DefaultLayout, { route: path, props: { title } })
 }
@@ -86,5 +87,36 @@ describe('画面の枠', () => {
     expect(header.getAllByRole('link').map((link) => link.getAttribute('aria-label'))).toEqual([
       '通知',
     ])
+  })
+
+  it('クラブの名前を、左のメニューに出す', async () => {
+    await open('/', { ...GUARDIAN, clubName: 'みどり台スポーツクラブ' })
+    const side = within(screen.getByRole('navigation', { name: 'メニュー' }))
+    expect(side.getByText('みどり台スポーツクラブ')).toBeTruthy()
+  })
+
+  it('「←」は、タブから開く画面には出さず、設定と 404 の画面に出す', async () => {
+    const back = () => screen.queryByRole('button', { name: '戻る' })
+    await open('/more', GUARDIAN)
+    expect(back()).toBeNull()
+    cleanup()
+    await open('/settings', GUARDIAN)
+    expect(back()).toBeTruthy()
+    cleanup()
+    await open('/more', GUARDIAN, 'ページが見つかりません')
+    expect(back()).toBeTruthy()
+  })
+
+  it('「←」で前の画面に戻る。前の画面がなければホームを開く', async () => {
+    const click = () => userEvent.click(screen.getByRole('button', { name: '戻る' }))
+    await open('/more', GUARDIAN)
+    await useRouter().push('/settings')
+    await click()
+    await waitFor(() => expect(useRoute().path).toBe('/more'))
+
+    await useRouter().push('/settings')
+    window.history.replaceState({ ...window.history.state, back: null }, '')
+    await click()
+    await waitFor(() => expect(useRoute().path).toBe('/'))
   })
 })

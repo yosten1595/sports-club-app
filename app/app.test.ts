@@ -7,7 +7,7 @@ it('ログインしていない人には、メニューを出さず、ログイ�
   useViewer().value = null
   await renderSuspended(App, { route: '/' })
 
-  expect(screen.getByRole('heading', { level: 1, name: 'スポーツクラブ連絡アプリ' })).toBeTruthy()
+  expect(screen.getByRole('heading', { level: 1, name: 'クラブ連絡アプリ' })).toBeTruthy()
   expect(screen.getByRole('button', { name: 'ログイン' })).toBeTruthy()
   expect(screen.queryAllByRole('navigation')).toEqual([])
 })

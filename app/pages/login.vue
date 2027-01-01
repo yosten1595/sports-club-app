@@ -36,16 +36,15 @@ async function logIn({ data }: FormSubmitEvent<{ account: string; password: stri
   <main
     class="mx-auto max-w-[26.25rem] px-4 pt-[calc(3rem+env(safe-area-inset-top))] pb-[calc(2rem+env(safe-area-inset-bottom))]"
   >
-    <h1 class="mb-8 text-center text-2xl font-bold">スポーツクラブ連絡アプリ</h1>
+    <h1 class="mb-8 text-center text-2xl font-bold">クラブ連絡アプリ</h1>
     <UForm
       :schema="loginSchema"
       :state="state"
       :validate-on="['input']"
       :loading-auto="false"
-      class="space-y-4"
+      class="space-y-3.5"
       @submit="logIn"
     >
-      <p role="alert" class="text-error empty:hidden">{{ message }}</p>
       <UFormField label="メールアドレス または ログインID" name="account">
         <UInput
           v-model="state.account"
@@ -67,6 +66,7 @@ async function logIn({ data }: FormSubmitEvent<{ account: string; password: stri
         >
           <template #trailing>
             <UButton
+              color="neutral"
               variant="ghost"
               :icon="isPasswordShown ? 'i-lucide-eye-off' : 'i-lucide-eye'"
               :aria-label="isPasswordShown ? 'パスワードを隠す' : 'パスワードを表示'"
@@ -76,7 +76,9 @@ async function logIn({ data }: FormSubmitEvent<{ account: string; password: stri
           </template>
         </UInput>
       </UFormField>
-      <UButton type="submit" block :loading="sending">ログイン</UButton>
+      <!-- 文が出てもボタンの位置が動かないよう、1 行分を空けておく -->
+      <p role="alert" class="mb-2 min-h-6 text-error">{{ message }}</p>
+      <UButton type="submit" block :loading="sending" class="min-h-12">ログイン</UButton>
     </UForm>
     <p class="mt-8 text-sm text-muted">
       ※ アカウントは招待制です。クラブの事務局にお問い合わせください。
