@@ -12,7 +12,8 @@ useHead({ title })
 
 <template>
   <UApp :locale="ja">
-    <NuxtLayout :title="title">
+    <!-- 枠のない画面（ログイン）で起きたエラーでも、枠を出す -->
+    <NuxtLayout name="default" :title="title">
       <div class="py-12 text-center">
         <p>
           {{

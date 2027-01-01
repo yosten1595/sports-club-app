@@ -10,7 +10,11 @@ const props = defineProps<{
 const route = useRoute()
 const viewer = useViewer()
 
-const title = computed(() => props.title ?? route.meta.title ?? '')
+const title = computed(() => {
+  if (props.title) return props.title
+  const { title } = route.meta
+  return (typeof title === 'function' ? title(viewer.value) : title) ?? ''
+})
 // ログインしていない人には、メニューを出さない
 const menu = computed(() => viewer.value && menuFor(viewer.value))
 // 404 などの画面は、どのメニューの中でもない

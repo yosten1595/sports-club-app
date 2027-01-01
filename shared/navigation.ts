@@ -31,6 +31,11 @@ export interface Menu {
 
 export const MORE_PATH = '/more'
 
+export const isOffice = ({ roles }: Viewer) => roles.includes('OFFICE')
+
+/** アプリを開いたとき・ログインしたときの画面。事務局は「全体の状況」（dashboard.md 5.7） */
+export const homePath = (viewer: Viewer) => (isOffice(viewer) ? '/admin' : '/')
+
 const HOME = { label: 'ホーム', to: '/', icon: 'i-lucide-house' }
 const DASHBOARD = { label: '全体の状況', to: '/admin', icon: 'i-lucide-chart-column' }
 const CALENDAR = { label: 'カレンダー', to: '/calendar', icon: 'i-lucide-calendar' }
@@ -64,26 +69,27 @@ const ADMIN_ITEMS = [
  * その人のメニュー（画面設計書 1.5）。2 つ以上のロールを持つ人には、使えるものをすべて出す。
  * 見た目を決めるだけで、権限は守らない。見てよいかは、必ずサーバーと DB で確かめる（技術構成書 5.1）。
  */
-export function menuFor({ roles, isChild, hasChildren }: Viewer): Menu {
+export function menuFor(viewer: Viewer): Menu {
+  const { roles, isChild, hasChildren } = viewer
   // 子どもは操作が少ないので、タブだけにする。設定はヘッダーの歯車から開く
   if (isChild) return { tabs: [HOME, CALENDAR, ANNOUNCEMENTS, CONTACTS], more: [] }
 
-  const isOffice = roles.includes('OFFICE')
+  const office = isOffice(viewer)
   const isCoach = roles.includes('COACH')
   const isGuardian = roles.includes('GUARDIAN')
   /** 部門に所属していない会員 */
-  const isPlainMember = !isOffice && !isCoach && !isGuardian
+  const isPlainMember = !office && !isCoach && !isGuardian
 
   const items = [
-    qa(isOffice ? '質問・問い合わせ・Q&A' : isPlainMember ? '問い合わせ・Q&A' : '質問・Q&A'),
+    qa(office ? '質問・問い合わせ・Q&A' : isPlainMember ? '問い合わせ・Q&A' : '質問・Q&A'),
     CONTACTS,
     ...(isCoach ? [ROSTER] : []),
-    ...(isCoach && !isOffice ? [PLACES] : []), // 事務局は「管理」の中にある
+    ...(isCoach && !office ? [PLACES] : []), // 事務局は「管理」の中にある
     ...(isGuardian || isPlainMember || hasChildren ? [CHILDREN] : []),
     SETTINGS,
   ]
 
-  if (isOffice) {
+  if (office) {
     return {
       tabs: [DASHBOARD, CALENDAR, ANNOUNCEMENTS, TALK, more('管理')],
       more: [
