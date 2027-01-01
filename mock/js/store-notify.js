@@ -8,7 +8,7 @@
   'use strict'
 
   const S = root.Store
-  const { DAY, HOUR, md, mdhm, addDays, startOfDay, at } = root.U
+  const { DAY, HOUR, md, hm, addDays, startOfDay, at } = root.U
 
   const db = () => S.db()
   const nowIso = () => new Date().toISOString()
@@ -293,10 +293,7 @@
           ...common,
           type: 'QUESTION',
           userIds: answerers.filter((id) => id !== p.author_id),
-          title:
-            q.department_id == null
-              ? '問い合わせがあります'
-              : `${S.department(q.department_id).name}に質問があります`,
+          title: S.askerPostTitle(q, p),
         })
       } else {
         notify({
@@ -310,7 +307,7 @@
             ...common,
             type: 'QUESTION',
             userIds: mentioned.filter((id) => id !== p.author_id && id !== q.asked_by),
-            title: '質問の回答で呼ばれました',
+            title: '質問で呼ばれました',
           })
       }
     }
@@ -394,19 +391,20 @@
         if (a && a.status) continue
         const add = (id, child) => {
           if (!people.has(id)) people.set(id, [])
-          if (child) people.get(id).push(child.given_name)
+          // 自分と子の両方が未回答のとき（全体の予定）は、自分も名前を並べる
+          people.get(id).push(`${(child || t).given_name}さん`)
         }
         add(t.id, null)
         for (const g of S.guardians(t)) if (S.canSeeEvent(g, ev)) add(g.id, t)
       }
-      for (const [id, kids] of people)
+      for (const [id, names] of people)
         notify({
           ...base,
           type: 'REMINDER',
           key: `attendance-reminder:${ev.id}:${ev.attendance_deadline}`,
           userIds: [id],
-          title: `出欠の回答がまだです：${md(ev.starts_at)} ${ev.title}`,
-          body: `${kids.length ? `${kids.join('・')}さんの` : ''}回答期限は ${mdhm(ev.attendance_deadline)} です`,
+          title: `${ev.department_id == null ? '参加' : '出欠'}の回答をお願いします：${md(ev.starts_at)} ${ev.title}`,
+          body: `${names.join('・')}の出欠がまだです（回答期限 ${md(ev.attendance_deadline)} ${hm(ev.attendance_deadline)}）`,
           link: `/events/${ev.id}`,
           at: remindAt,
         })

@@ -127,7 +127,7 @@
         ${p.alias ? `<div class="muted">呼び名：${esc(p.alias)}</div>` : ''}
         <div>${esc(p.address)} <a href="${mapUrl(p.address)}" target="_blank" rel="noopener">地図で開く</a></div>
         ${p.note ? `<div class="muted small">${esc(p.note)}</div>` : ''}
-        ${photos.length ? `<div class="photos">${photos.map((i) => UI.photoThumb(i.label, i.id)).join('')}</div>` : ''}
+        ${photos.length ? `<div class="photos">${photos.map((i) => UI.photoButton(i.label, i.id)).join('')}</div>` : ''}
       </div>
       <section class="section">
         <div class="head-row"><h2 class="section-title">状況</h2>${retired ? '' : `<button class="btn-sub" data-action="st-new" data-place="${p.id}">＋ 状況を入れる</button>`}</div>

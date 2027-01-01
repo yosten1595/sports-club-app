@@ -334,11 +334,15 @@
   function weekItem(e, day) {
     const canceled = !!e.canceled_at
     const first = sameDay(e.starts_at, day)
+    const rain = !canceled && e.place_mode === 'RAIN' && e.place_rain_id
+    const total = Math.round((startOfDay(e.ends_at) - startOfDay(e.starts_at)) / DAY) + 1
+    const nth = Math.round((day - startOfDay(e.starts_at)) / DAY) + 1
     let side = ''
     if (canceled) side = '<b class="alert">中止</b>'
-    else if (e.attendance_required) side = `未回答 ${S.attendanceCounts(e).NONE}`
+    else if (e.attendance_required)
+      side = `${S.afterDeadline(e) ? '<span class="week-late">期限後 </span>' : ''}未回答 ${S.attendanceCounts(e).NONE}`
     const strike = canceled ? 'strike' : ''
-    return `<a class="week-item" href="#/events/${e.id}"><span class="week-dept">${esc(scopeName(e.department_id))}</span><span class="week-time ${strike}">${first ? hm(e.starts_at) : '終日'}</span><span class="week-title ${strike}">${esc(e.title)}</span><span class="week-side">${side}</span></a>`
+    return `<a class="week-item" href="#/events/${e.id}"><span class="week-dept">${esc(scopeName(e.department_id))}</span><span class="week-time ${strike}">${first ? hm(e.starts_at) : '終日'}</span><span class="week-title ${strike}">${esc(e.title)}${first ? '' : ` <small class="nowrap">${nth}/${total} 日目</small>`}${rain ? `<span class="week-rain" role="img" aria-label="雨天時の場所に切り替え済み" title="雨天時の場所に切り替え済み">${icon('umbrella')}</span>` : ''}</span><span class="week-side">${side}</span></a>`
   }
 
   App.route('/admin', { title: '全体の状況', allow: (u) => S.isOffice(u), render: dashboard })

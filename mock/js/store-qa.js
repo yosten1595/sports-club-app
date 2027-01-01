@@ -192,6 +192,13 @@
    * 書き込みの通知を作る（本文は入れない。qa.md 5.7・notification.md 5.5）。
    * 質問した人の書き込みは答える側へ（QUESTION）、答える側の書き込みは質問した人へ（ANSWER）とメンションした人へ
    */
+  /** 質問した人の書き込みの通知の題名（qa.md 5.7）。最初の書き込みか、続きかで変える */
+  function askerPostTitle(q, p) {
+    if (firstPost(q).id !== p.id) return '質問に続きがあります'
+    return q.department_id == null
+      ? '事務局に問い合わせがあります'
+      : `${S.department(q.department_id).name}に質問があります`
+  }
   function notifyPost(q, p, author, targets) {
     const common = {
       key: `question-post:${p.id}`,
@@ -204,10 +211,7 @@
         ...common,
         type: 'QUESTION',
         userIds: others(targets),
-        title:
-          q.department_id == null
-            ? '問い合わせがあります'
-            : `${S.department(q.department_id).name}に質問があります`,
+        title: askerPostTitle(q, p),
       })
     }
     const asker = S.user(q.asked_by)
@@ -221,7 +225,7 @@
       ...common,
       type: 'QUESTION',
       userIds: others(targets.filter((x) => x && x.id !== q.asked_by)),
-      title: '質問の回答で呼ばれました',
+      title: '質問で呼ばれました',
     })
   }
 
@@ -409,7 +413,7 @@
         type: 'ANSWER',
         key: `question-post-edit:${p.id}:${p.edited_at}`,
         userIds: [q.asked_by].filter((id) => id !== u.id),
-        title: '質問の回答が直されました',
+        title: '回答が直されました',
         body: `${u.name}さんから`,
         link: `/questions/${q.id}`,
       })
@@ -605,6 +609,7 @@
     validatePost,
     createQuestion,
     addPost,
+    askerPostTitle,
     editPost,
     deleteOthersImage,
     resolveQuestion: resolve,
