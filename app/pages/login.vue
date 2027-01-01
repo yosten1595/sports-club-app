@@ -17,6 +17,9 @@ const isPasswordShown = ref(false)
 const sending = ref(false)
 const message = ref('')
 
+// 読めなくても、名前を出さないだけにして、ログインはできるようにする
+const { data: club } = await useFetch('/api/auth/club')
+
 async function logIn({ data }: FormSubmitEvent<{ account: string; password: string }>) {
   if (sending.value) return
   sending.value = true
@@ -36,13 +39,14 @@ async function logIn({ data }: FormSubmitEvent<{ account: string; password: stri
   <main
     class="mx-auto max-w-[26.25rem] px-4 pt-[calc(3rem+env(safe-area-inset-top))] pb-[calc(2rem+env(safe-area-inset-bottom))]"
   >
-    <h1 class="mb-8 text-center text-2xl font-bold">クラブ連絡アプリ</h1>
+    <h1 class="text-center text-2xl leading-[2.3125rem] font-bold">クラブ連絡アプリ</h1>
+    <p v-if="club?.name" class="mt-1 text-center leading-[1.6] text-muted">{{ club.name }}</p>
     <UForm
       :schema="loginSchema"
       :state="state"
       :validate-on="['input']"
       :loading-auto="false"
-      class="space-y-3.5"
+      class="mt-6 space-y-3.5"
       @submit="logIn"
     >
       <UFormField label="メールアドレス または ログインID" name="account">

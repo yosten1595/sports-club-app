@@ -1,0 +1,1 @@
+CREATE POLICY "club_settings_auth" ON "club_settings" AS PERMISSIVE FOR SELECT TO "app_auth" USING (true);

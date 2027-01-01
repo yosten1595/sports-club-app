@@ -5,7 +5,11 @@ import { readBody, setResponseStatus, type H3Event } from 'h3'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import LoginPage from './login.vue'
 
-const { reload, answer } = vi.hoisted(() => ({ reload: vi.fn(), answer: vi.fn() }))
+const { reload, answer, club } = vi.hoisted(() => ({
+  reload: vi.fn(),
+  answer: vi.fn(),
+  club: vi.fn(),
+}))
 
 // 画面の読み込み直しだけを偽物にする（ほかの移動は本物のまま）
 mockNuxtImport(
@@ -17,6 +21,8 @@ registerEndpoint('/api/auth/login', {
   method: 'POST',
   handler: async (event: H3Event) => answer(await readBody(event), event),
 })
+
+registerEndpoint('/api/auth/club', (event: H3Event) => club(event))
 
 const account = () => screen.getByLabelText<HTMLInputElement>('メールアドレス または ログインID')
 const password = () => screen.getByLabelText<HTMLInputElement>('パスワード')
@@ -33,9 +39,26 @@ beforeEach(() => {
   useViewer().value = null
   reload.mockReset()
   answer.mockReset().mockReturnValue(null)
+  club.mockReset().mockReturnValue({ name: 'みどり台スポーツクラブ' })
+  clearNuxtData()
 })
 
 describe('ログイン画面', () => {
+  it('題名の下に、クラブの名前を出す', async () => {
+    await renderSuspended(LoginPage, { route: '/login' })
+    expect(screen.getByText('みどり台スポーツクラブ')).toBeTruthy()
+  })
+
+  it('クラブの名前を読めなくても、ログインできる', async () => {
+    club.mockImplementation((event: H3Event) => {
+      setResponseStatus(event, 500)
+      return { error: { code: 'INTERNAL_ERROR', message: 'サーバーの文' } }
+    })
+    await submit()
+    await waitFor(() => expect(reload).toHaveBeenCalledWith('/'))
+    expect(screen.queryByText('みどり台スポーツクラブ')).toBeNull()
+  })
+
   it('ログインすると、画面を読み込み直してホームを開く', async () => {
     await submit()
 
