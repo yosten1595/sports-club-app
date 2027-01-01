@@ -11,7 +11,7 @@ SNSーapp は非公開のリポジトリ（GitHub Free）だったため、ブ�
 | 段階 | 内容 | いつ | 状態 |
 |------|------|------|------|
 | 1 | PR 必須・force push 禁止・ブランチ削除禁止・管理者にも適用・マージ方式 | すぐに適用できる | 適用済み（2026-12-19、#3） |
-| 2 | CI のチェックを必須にする | CI（`.github/workflows/`）を作り、PR で一度動いたあと | 適用済み（2026-12-19、#13） |
+| 2 | CI のチェックを必須にする | CI（`.github/workflows/`）を作り、PR で一度動いたあと | 適用済み（2026-12-19、#13。`e2e` は 2027-01-01、#97） |
 
 ## 段階 1：PR 必須・force push 禁止
 
@@ -46,17 +46,31 @@ gh repo edit yosten1595/sports-club-app --delete-branch-on-merge \
 
 ## 段階 2：CI のチェックを必須にする
 
-必須のチェックは **`quality-check`**（`.github/workflows/ci.yml` のジョブ名）。段階 1 のコマンドの `"required_status_checks": null` を次に置き換えて実行した。CI のジョブ名を変える・ジョブを足すときは、ここと設定の両方を直す（直さないと、名前の変わったチェックを待ち続けてマージできなくなる）。
+必須のチェックは **`quality-check`** と **`e2e`**（どちらも `.github/workflows/ci.yml` のジョブ名）。段階 1 のコマンドの `"required_status_checks": null` を次に置き換えて実行した。CI のジョブ名を変える・ジョブを足すときは、ここと設定の両方を直す（直さないと、名前の変わったチェックを待ち続けてマージできなくなる）。
 
 ```json
 "required_status_checks": {
   "strict": true,
-  "contexts": ["quality-check"]
+  "contexts": ["quality-check", "e2e"]
 },
 ```
 
+`e2e` は、E2E テストを CI に入れたあと（#95）に足した。必須のチェックだけを変えるときは、次のコマンドを使う（ほかの保護の設定は変わらない。`15368` は GitHub Actions の番号で、ほかのアプリが同じ名前のチェックを付けても成功と数えないため）。
+
+```sh
+gh api -X PATCH repos/yosten1595/sports-club-app/branches/main/protection/required_status_checks --input - <<'JSON'
+{
+  "strict": true,
+  "checks": [
+    { "context": "quality-check", "app_id": 15368 },
+    { "context": "e2e", "app_id": 15368 }
+  ]
+}
+JSON
+```
+
 - `strict: true` は「main の最新を取り込んでからでないとマージできない」。
-- 手動でだけ動かすワークフロー（全ブラウザの E2E テストなど）は PR に結び付かないので、必須チェックにしない。
+- 手動でだけ動かすワークフローを作ったときは、PR に結び付かないので、必須チェックにしない。
 
 ## マージの決まり（ブランチ保護を適用したあとも守る）
 
