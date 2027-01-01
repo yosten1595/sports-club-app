@@ -1,0 +1,121 @@
+import { beforeAll, describe, expect, it, vi } from 'vitest'
+import { invitations, guardianStudents } from '../../../server/db/schema/index.ts'
+import type { Role } from '../../../shared/roles.ts'
+import { apiRoutes, useTestApi } from '../../support/api.ts'
+import { useTestDatabase } from '../../support/database.ts'
+import { createDepartment, createMember, PASSWORD, uniqueText } from '../../support/factories.ts'
+
+vi.mock('nodemailer', () => import('../../support/mail.ts'))
+
+// 権限表のテスト：ロール × 操作のすべての組み合わせ（要件定義書 4.1・各機能定義書の 2 章）。
+// API を足したら、下の OPERATIONS に足す。足し忘れると、最後のテストが失敗する
+const database = useTestDatabase()
+const api = useTestApi(database)
+
+const PEOPLE = ['事務局', '指導者', '保護者', '生徒', '部門なしの子', '会員'] as const
+type Person = (typeof PEOPLE)[number]
+const ROLES: Partial<Record<Person, Role>> = {
+  事務局: 'OFFICE',
+  指導者: 'COACH',
+  保護者: 'GUARDIAN',
+  生徒: 'STUDENT',
+}
+
+interface Operation {
+  name: string
+  method: string
+  /** server/api/ の URL。:id には prepare が返した ID が入る */
+  url: string
+  /** できる人と、そのときのステータス */
+  allowed: readonly Person[]
+  status: number
+  /** できない人に返すステータス */
+  denied?: number
+  /** 1 回ごとに、対象のデータを新しく作る */
+  prepare?: () => Promise<number>
+  body?: () => unknown
+}
+
+const newInvitation = async () => {
+  const [created] = await database.db
+    .insert(invitations)
+    .values({
+      email: `${uniqueText()}@example.com`,
+      role: 'CLUB_MEMBER',
+      tokenHash: uniqueText().padEnd(64, '0'),
+      expiresAt: new Date(Date.now() + 60_000),
+    })
+    .returning()
+  return created!.id
+}
+
+const office = { allowed: ['事務局'], denied: 404 } as const
+const OPERATIONS: Operation[] = [
+  { name: '自分の情報を見る', method: 'GET', url: '/api/me', allowed: PEOPLE, status: 200 },
+  {
+    name: '招待の一覧を見る',
+    method: 'GET',
+    url: '/api/invitations',
+    ...office,
+    status: 200,
+  },
+  {
+    name: '招待する',
+    method: 'POST',
+    url: '/api/invitations',
+    ...office,
+    status: 200,
+    body: () => ({ email: `${uniqueText()}@example.com`, departmentId: null, role: 'CLUB_MEMBER' }),
+  },
+  {
+    name: '招待を再送する',
+    method: 'POST',
+    url: '/api/invitations/:id/resend',
+    ...office,
+    status: 200,
+    prepare: newInvitation,
+  },
+  {
+    name: '招待を取り消す',
+    method: 'POST',
+    url: '/api/invitations/:id/revoke',
+    ...office,
+    status: 204,
+    prepare: newInvitation,
+  },
+]
+
+const cookies = {} as Record<Person, string>
+
+beforeAll(async () => {
+  const department = await createDepartment(database.db)
+  const parent = await createMember(database.db)
+  for (const person of PEOPLE) {
+    const role = ROLES[person]
+    const departmentId = role === 'OFFICE' ? undefined : department.id
+    const user = await createMember(database.db, {}, role ? [[role, departmentId]] : [])
+    if (person === '部門なしの子') {
+      await database.db
+        .insert(guardianStudents)
+        .values({ guardianId: parent.id, studentId: user.id })
+    }
+    cookies[person] = (await api.login(user.email!, PASSWORD)).cookie
+  }
+})
+
+describe.each(OPERATIONS)('$name', (operation) => {
+  it.each(PEOPLE)('%s', async (person) => {
+    const { method, url, allowed, status, denied, prepare, body } = operation
+    const path = url.replace(':id', String(await prepare?.()))
+    const response = await api.request(method, path, { cookie: cookies[person], body: body?.() })
+    expect(response.status).toBe(allowed.includes(person) ? status : denied)
+  })
+})
+
+it('ログインが必要な API は、すべて権限表にある', () => {
+  const listed = OPERATIONS.map(({ method, url }) => `${method} ${url}`)
+  const all = apiRoutes
+    .filter(({ method, url }) => method && !url.startsWith('/api/auth/'))
+    .map(({ method, url }) => `${method} ${url}`)
+  expect(listed.sort()).toEqual(all.sort())
+})

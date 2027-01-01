@@ -1,9 +1,11 @@
+import { randomUUID } from 'node:crypto'
 import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import {
   clubSettings,
   departments,
   guardianStudents,
+  invitations,
   memberships,
   users,
 } from '../../../server/db/schema/index.ts'
@@ -211,5 +213,37 @@ describe('日時', () => {
       .from(users)
       .where(eq(users.createdAt, user.createdAt))
     expect(found).toContainEqual({ id: user.id })
+  })
+})
+
+describe('invitations', () => {
+  const valuesOf = (values: Partial<typeof invitations.$inferInsert>) => ({
+    email: 'invited@example.com',
+    role: 'CLUB_MEMBER' as const,
+    tokenHash: randomUUID().padEnd(64, '0'),
+    expiresAt: new Date(0),
+    ...values,
+  })
+  const insert = (values: Partial<typeof invitations.$inferInsert>) =>
+    database.db.insert(invitations).values(valuesOf(values))
+
+  it('同じアドレスに残せる招待は 1 つ。登録済み・取り消しなら、また作れる', async () => {
+    await insert({ acceptedAt: new Date() })
+    await insert({ revokedAt: new Date() })
+    await insert({})
+    await expectRejectedBy('invitations_open_email_unique', insert({}))
+    await expectRejectedBy('invitations_email_lowercase_check', insert({ email: 'A@example.com' }))
+  })
+
+  it('ロールと部門・保護者の組み合わせが違うと保存できない', async () => {
+    const { id: departmentId } = await createDepartment(database.db)
+    const { id: guardianId } = await createUser(database.db)
+    const scope = 'invitations_role_scope_check'
+    await expectRejectedBy(scope, insert({ role: 'OFFICE', departmentId }))
+    await expectRejectedBy(scope, insert({ role: 'COACH' }))
+    await expectRejectedBy(
+      'invitations_guardian_check',
+      insert({ role: 'COACH', departmentId, guardianId }),
+    )
   })
 })

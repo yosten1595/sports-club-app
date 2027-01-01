@@ -1,4 +1,5 @@
 export * from './access.ts'
 export * from './auth.ts'
+export * from './invitations.ts'
 export * from './organization.ts'
 export * from './users.ts'

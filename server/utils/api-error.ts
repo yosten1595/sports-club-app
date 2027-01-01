@@ -7,6 +7,14 @@ const ERRORS = {
   INVALID_CREDENTIALS: [401, 'メールアドレス（ログイン ID）またはパスワードが違います'],
   FORBIDDEN: [403, 'この操作はできません'],
   NOT_FOUND: [404, '見つかりませんでした'],
+  ALREADY_REGISTERED: [
+    409,
+    'この人は登録済みです。部門やロールは、ユーザーの詳細で追加してください',
+  ],
+  FORMER_MEMBER: [409, 'この人は以前の会員です。ユーザーの詳細で戻してください'],
+  INVITATION_EXISTS: [409, '招待中です。招待の一覧で再送するか、取り消してください'],
+  INVITATION_CLOSED: [409, 'この招待は、もう変更できません'],
+  DEPARTMENT_CLOSED: [409, 'この部門は閉鎖されています'],
   PAYLOAD_TOO_LARGE: [413, '送る内容が大きすぎます'],
   TOO_MANY_REQUESTS: [429, '回数が多すぎます。しばらく待ってからお試しください'],
   INTERNAL_ERROR: [500, 'うまくいきませんでした。もう一度お試しください'],
@@ -36,6 +44,12 @@ export function apiError(
     data: { error: { code, message, ...(details && { details }) } },
   })
 }
+
+/** DB が、その名前の制約で断ったエラーか */
+export const isRejectedBy = (error: unknown, constraint: string): boolean =>
+  error instanceof Error &&
+  (('constraint' in error && error.constraint === constraint) ||
+    isRejectedBy(error.cause, constraint))
 
 /** h3 が自分で投げたエラー（JSON が壊れている・その URL がない など）を、このアプリの形にする */
 const CODE_BY_STATUS: Partial<Record<number, ApiErrorCode>> = {

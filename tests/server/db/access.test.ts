@@ -6,6 +6,7 @@ import {
   clubSettings,
   departments,
   guardianStudents,
+  invitations,
   memberships,
   users,
 } from '../../../server/db/schema/index.ts'
@@ -224,6 +225,66 @@ describe('app_user ができないこと', () => {
     expect(rows).toEqual([
       { rolsuper: false, rolbypassrls: false, rolcreaterole: false, rolcreatedb: false },
     ])
+  })
+})
+
+describe('招待', () => {
+  const values = (invitedBy: number, email: string) => ({
+    email,
+    role: 'CLUB_MEMBER' as const,
+    tokenHash: email.padEnd(64, '0'),
+    expiresAt: new Date(),
+    invitedBy,
+  })
+  const causeOf = (query: Promise<unknown>) =>
+    query.then(
+      () => undefined,
+      (reason: Error) => reason.cause,
+    )
+
+  it('事務局だけが、読める・作れる・変えられる', async () => {
+    await withUser(ids.事務局, (tx) =>
+      tx.insert(invitations).values(values(ids.事務局, 'office@example.com')),
+    )
+    for (const person of everyone) {
+      const isOffice = person === '事務局'
+      const { read, changed } = await withUser(ids[person], async (tx) => ({
+        read: (await tx.select().from(invitations)).length,
+        changed: (await tx.update(invitations).set({ revokedAt: null }).returning()).length,
+      }))
+      expect({ person, read, changed }).toEqual({
+        person,
+        read: Number(isOffice),
+        changed: Number(isOffice),
+      })
+      if (isOffice) continue
+      const insert = withUser(ids[person], (tx) =>
+        tx.insert(invitations).values(values(ids[person], 'other@example.com')),
+      )
+      expect(await causeOf(insert), person).toMatchObject({ code: '42501' })
+    }
+  })
+
+  it('事務局でも、ほかの人の名前で招待できない。宛先・ロール・登録済みの印を変えられず、消せない', async () => {
+    const insert = withUser(ids.事務局, (tx) =>
+      tx.insert(invitations).values(values(ids.指導者, 'fake@example.com')),
+    )
+    expect(await causeOf(insert)).toMatchObject({ code: '42501' })
+    const accepted = withUser(ids.事務局, (tx) =>
+      tx
+        .insert(invitations)
+        .values({ ...values(ids.事務局, 'done@example.com'), acceptedAt: new Date() }),
+    )
+    expect(await causeOf(accepted)).toMatchObject({ code: '42501' })
+    for (const statement of [
+      `UPDATE invitations SET email = 'x@example.com'`,
+      `UPDATE invitations SET role = 'OFFICE'`,
+      'UPDATE invitations SET accepted_at = now()',
+      'DELETE FROM invitations',
+    ]) {
+      const query = withUser(ids.事務局, (tx) => tx.execute(sql.raw(statement)))
+      expect(await causeOf(query), statement).toMatchObject({ code: '42501' })
+    }
   })
 })
 

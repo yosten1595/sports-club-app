@@ -20,7 +20,8 @@
     "test:e2e": "nuxt build && playwright test",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "node --env-file-if-exists=.env scripts/db-migrate.ts",
-    "db:seed": "node --env-file-if-exists=.env scripts/db-seed.ts"
+    "db:seed": "node --env-file-if-exists=.env scripts/db-seed.ts",
+    "office:invite": "node --env-file-if-exists=.env scripts/office-invite.ts"
   },
   "dependencies": {
     "@fontsource/biz-udpgothic": "6.0.1",
@@ -29,6 +30,7 @@
     "better-auth": "1.7.32",
     "drizzle-orm": "0.45.4",
     "h3": "1.15.11",
+    "nodemailer": "11.4.1",
     "nuxt": "4.7.1",
     "pg": "8.23.1",
     "tailwindcss": "4.3.5",

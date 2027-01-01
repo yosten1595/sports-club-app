@@ -60,7 +60,7 @@ pnpm test:e2e    # Playwright。画面の操作の流れ・API のつながり�
 - テストは互いに独立させる。データはテストの中で作り、ほかのテストの結果に頼らない。
 - 名前・メールアドレスなど一意の値は、テストごとに違う値を作る（同じ DB を使うほかのテストとぶつからないように）。
 - 時刻に関わる処理（催促・期限・期限付き URL）は、`vi.useFakeTimers()`・`vi.setSystemTime()` で時刻を固定して確かめる。
-- 外部のサービス（メール・Web Push・写真の保存先）は偽物にする。本物の本番サービスにはつながない。
+- 外部のサービス（メール・Web Push・写真の保存先）は偽物にする。本物の本番サービスにはつながない。メールは、テストの先頭で `vi.mock('nodemailer', () => import('../../support/mail.ts'))` と書き、届いたものを `mailbox` で見る。
 - `.only`・`.skip` を付けたままコミットしない。
 
 ### 画面の部品・画面
@@ -69,7 +69,7 @@ pnpm test:e2e    # Playwright。画面の操作の流れ・API のつながり�
 - スマートフォンの画面が主なので、下のタブなど、スマートフォンでだけ出るものは、画面の幅を変えて確かめる。
 
 ### サーバー・権限・RLS（いちばん手厚くする）
-- **権限表のテスト**：要件定義書 4.1 の権限表を、ロール × 操作の表としてテストのデータに書き、すべての組み合わせで「できる」「できない（404）」を確かめる。API を足したら、この表に足す。
+- **権限表のテスト**：要件定義書 4.1 の権限表を、ロール × 操作の表としてテストのデータに書き、すべての組み合わせで「できる」「できない（404）」を確かめる。API を足したら、この表に足す（`tests/server/api/permissions.test.ts` の `OPERATIONS`。足し忘れるとテストが失敗する）。
 - **RLS のテスト**：サーバーの処理を通さずに、アプリと同じ DB のユーザーで直接問い合わせ、ほかの部門の行・参加していないトークの行が返らないことを確かめる。接続先は `useTestDatabase()` の `appUserUrl`（`db` は DB の持ち主なので、RLS がかからない）。例：`tests/server/db/access.test.ts`
 - DB は、`tests/support/database.ts` の `useTestDatabase()` で、テストのファイルごとに新しいものを使う。利用者・部門は `tests/support/factories.ts` の `createUser`・`createDepartment` で作る。
 - API は、`tests/support/api.ts` の `useTestApi()` で、ログインの確かめ・エラーの形も含めて呼ぶ。`server/api/` に足したファイルは自動で読み込まれ、「ログインしていないと 401」も自動で確かめられる（`tests/server/api/conventions.test.ts`）。ログインできる人は `createMember` で作る。
