@@ -10,12 +10,12 @@ const open = (statusCode: number) =>
   })
 
 describe('エラーの画面', () => {
-  it('404 では「見つかりませんでした」と、ホームへ戻るボタンを出す', async () => {
+  it('404 では、見つからないことと、ホームへ戻るリンクを出す', async () => {
     await open(404)
 
     expect(screen.getByRole('heading', { level: 1, name: 'ページが見つかりません' })).toBeTruthy()
-    expect(screen.getByText('見つかりませんでした。')).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'ホームへ戻る' })).toBeTruthy()
+    expect(screen.getByText('ページが見つかりません。')).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'ホームへ戻る' }).getAttribute('href')).toBe('/')
   })
 
   it('ほかのエラーでは、もう一度試せるようにし、エラーの中身は出さない', async () => {

@@ -94,6 +94,7 @@ it.each(cases)('$who', async (expected) => {
   expect(rest).toEqual({
     id: user.id,
     name: '山田 太郎',
+    clubName: 'クラブ',
     isChild: expected.isChild ?? false,
     hasChildren: expected.hasChildren ?? false,
   })

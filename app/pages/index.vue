@@ -1,5 +1,5 @@
 <script setup lang="ts">
-definePageMeta({ title: 'スポーツクラブ連絡アプリ' })
+definePageMeta({ title: 'ホーム' })
 </script>
 
 <template>

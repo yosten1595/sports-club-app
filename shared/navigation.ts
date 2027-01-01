@@ -43,7 +43,7 @@ const ANNOUNCEMENTS = { label: '連絡', to: '/announcements', icon: 'i-lucide-m
 const TALK = { label: 'トーク', to: '/talk', icon: 'i-lucide-message-square' }
 const CONTACTS = { label: '連絡先', to: '/contacts', icon: 'i-lucide-phone' }
 const PLACES = { label: '施設', to: '/places', icon: 'i-lucide-map-pin' }
-const ROSTER = { label: '名簿', to: '/roster', icon: 'i-lucide-clipboard-list' }
+const ROSTER = { label: '名簿', to: '/roster', icon: 'i-lucide-file-text' }
 const CHILDREN = { label: '子どものアカウント', to: '/settings/children', icon: 'i-lucide-user' }
 const SETTINGS = { label: '設定', to: '/settings', icon: 'i-lucide-settings' }
 
@@ -55,8 +55,8 @@ const ADMIN_ITEMS = [
   PLACES,
   { label: 'ユーザー', to: '/admin/users', icon: 'i-lucide-users' },
   { label: '招待', to: '/admin/invitations', icon: 'i-lucide-mail' },
-  { label: '権限変更の記録', to: '/admin/role-logs', icon: 'i-lucide-scroll-text' },
-  { label: 'グループ', to: '/admin/groups', icon: 'i-lucide-messages-square' },
+  { label: '権限変更の記録', to: '/admin/role-logs', icon: 'i-lucide-file-text' },
+  { label: 'グループ', to: '/admin/groups', icon: 'i-lucide-message-square' },
   { label: '通報', to: '/admin/reports', icon: 'i-lucide-flag' },
   {
     label: '送れなかった通知',

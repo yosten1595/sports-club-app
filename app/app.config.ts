@@ -26,6 +26,11 @@ export default defineAppConfig({
       defaultVariants: { size: 'xl' },
     },
     // 文字は 16px 以上（小さいと、iPhone で押したときに画面が拡大される）
-    input: { slots: { base: 'min-h-11' }, defaultVariants: { size: 'xl' } },
+    input: {
+      slots: { base: 'min-h-12' },
+      variants: { variant: { outline: 'ring-default' } },
+      defaultVariants: { size: 'xl' },
+    },
+    formField: { slots: { label: 'text-base font-bold' } },
   },
 })

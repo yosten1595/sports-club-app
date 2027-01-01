@@ -24,7 +24,7 @@ const activeTab = computed(() => {
           class="group flex h-full flex-col items-center justify-center gap-0.5 text-xs hover:text-primary"
           :class="tab.to === activeTab ? 'font-bold text-primary' : 'text-muted'"
         >
-          <UIcon :name="tab.icon" class="size-6" />
+          <UIcon :name="tab.icon" class="size-7" />
           <span class="underline-offset-3 group-hover:underline">{{ tab.label }}</span>
         </NuxtLink>
       </li>

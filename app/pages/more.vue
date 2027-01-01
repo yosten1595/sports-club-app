@@ -15,7 +15,10 @@ const groups = computed(() => (viewer.value ? menuFor(viewer.value).more : []))
 <template>
   <div>
     <section v-for="(group, index) in groups" :key="index" class="mb-8">
-      <h2 v-if="group.title" class="border-b-2 border-inverted pb-2 text-lg font-bold">
+      <h2
+        v-if="group.title"
+        class="border-b-2 border-inverted pb-2 text-lg leading-[1.4] font-bold"
+      >
         {{ group.title }}
       </h2>
       <ul class="divide-y divide-default">
