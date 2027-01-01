@@ -10,6 +10,7 @@
 |----|------|
 | 0.1 | 初版（2026-12-24） |
 | 0.2 | 質問・問い合わせの通知の種類（`QUESTION`）を足した（[質問・Q&A の機能定義書 5.7](qa.md#57-通知)。2026-12-27） |
+| 0.3 | 送る先に、最後に送った日時（`last_attempt_at`）を足した。SCR-60 に出す日時で、失敗のときは `sent_at` が空のため（2027-01-01） |
 
 ---
 
@@ -238,7 +239,8 @@
 | 項目 | 決まり |
 |------|-------|
 | 送り方 | ワーカーが、送る先ごとに 1 つのジョブで送る。同時に送る数は、メールのサービスの上限に合わせて設定で決める |
-| 送れたとき | `SENT` にして、送った日時を入れる |
+| 送れたとき | `SENT` にして、送った日時（`sent_at`）を入れる |
+| 最後に送った日時 | 送るたびに、送れても失敗しても `last_attempt_at` を入れる。SCR-60 に出す |
 | 一時的な失敗 | 通信の失敗・相手のサーバーの 5xx・429：間をあけて送り直す。**最初の送信のあと、1 分・5 分・30 分・2 時間・6 時間あとの 5 回**。次の時刻は pg-boss のジョブの開始の時刻で決める |
 | 送り直しても失敗 | 6 回目も失敗したら `FAILED` にする。事務局が SCR-60 で見る |
 | 送り直しても届かない失敗 | メールの宛先がない・形が違う（送るサービスが拒んだ）：すぐ `FAILED`。Web Push の登録が使えない（404・410）：登録を消して `SKIPPED`（事務局の一覧には出さない） |
@@ -322,7 +324,7 @@
 | テーブル | 使い方 |
 |---------|-------|
 | `notifications` | 通知。`user_id`・`type`・`source_key`・`title`・`body`・`link`・`is_urgent`・`created_at`・`read_at` |
-| `notification_deliveries` | 送る先。`notification_id`・`channel`（`EMAIL`・`PUSH`）・`push_subscription_id`（Web Push のとき）・`status`（`PENDING`・`SENT`・`FAILED`・`SKIPPED`）・`attempts`・`next_attempt_at`・`sent_at`・`failure_reason`・`resolved_at`・`created_at` |
+| `notification_deliveries` | 送る先。`notification_id`・`channel`（`EMAIL`・`PUSH`）・`push_subscription_id`（Web Push のとき）・`status`（`PENDING`・`SENT`・`FAILED`・`SKIPPED`）・`attempts`・`next_attempt_at`・`last_attempt_at`・`sent_at`・`failure_reason`・`resolved_at`・`created_at` |
 | `notification_settings` | 最初の値から変えた設定。`(user_id, type)` が主キー・`email_enabled`・`push_enabled`・`message_mode`（`MESSAGE` の行だけ。`ALL`・`UNTIL_OPEN`・`OFF`。message.md で足した） |
 | `push_subscriptions` | 端末の登録。`user_id`・`endpoint`（一意）・`p256dh`・`auth`・`created_at` |
 

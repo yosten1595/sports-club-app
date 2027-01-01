@@ -5,8 +5,8 @@
  *   places / place_images / place_statuses / place_status_logs / place_notes / events / attendances
  *   announcements / announcement_recipients / announcement_images
  *   questions / question_posts / question_post_mentions / question_images / faqs
- *   conversations / conversation_members / messages / message_images / favorites / reports
- *   notification_settings / notifications / push_subscriptions / password_resets / role_change_logs / invitations
+ *   conversations / conversation_members / messages / message_images / favorites / reports / report_actions
+ *   notification_settings / notifications / notification_deliveries / push_subscriptions / password_resets / role_change_logs / invitations
  * 日時は「作った日」からの相対で作る。日がたったら store.js が日付をずらす。
  * 乱数は決まった種から作るので、何度作っても同じデータになる。
  */
@@ -180,8 +180,10 @@
       message_images: [],
       favorites: [],
       reports: [],
+      report_actions: [], // 通報への対応の記録（追加だけ）
       notification_settings: [],
       notifications: [], // ダミーの通知は store-notify.js が、作ったデータから作る
+      notification_deliveries: [], // 送れなかった送る先だけを、store-moderation.js が作る
       push_subscriptions: [],
       password_resets: [],
       role_change_logs: [],
@@ -1157,7 +1159,7 @@
      *   { create: 作った人, members: [...], at }  … グループを作る（GROUP_CREATED。最初のメンバーは全部見える）
      *   { add: [...], by, at }                     … 追加（入った時点の最後の ID から見える。MEMBER_ADDED）
      *   { remove: 人, by, at }                     … 外す（MEMBER_REMOVED）
-     *   { from: 人, text, at, photos, retracted, hidden } … ふつうのメッセージ（retracted・hidden は何分前）
+     *   { from: 人, text, at, photos, retracted, hidden, hiddenBy } … ふつうのメッセージ（retracted・hidden は何分前）
      * at は何分前
      */
     function addTalk(o) {
@@ -1200,6 +1202,7 @@
           created_at: ago(at * MIN),
           retracted_at: opt.retracted != null ? ago(opt.retracted * MIN) : null,
           hidden_at: opt.hidden != null ? ago(opt.hidden * MIN) : null,
+          hidden_by: opt.hiddenBy ? opt.hiddenBy.id : null,
         }
         db.messages.push(m)
         ;(opt.photos || []).forEach((label, i) =>
@@ -1228,6 +1231,7 @@
         if (t.create) {
           c.created_by = t.create.id
           c.created_at = ago(t.at * MIN)
+          c.updated_at = c.created_at
           for (const p of t.members) join(p, t.at, 0)
           push(t.create, 'GROUP_CREATED', `${t.create.name}さんがグループを作りました`, t.at)
         } else if (t.add) {
@@ -1270,7 +1274,7 @@
     const t1 = coaches[3]
     const b1 = coaches[2]
     // サッカー指導者会：写真・取り消し・山田さんの 24 時間以内のメッセージ（取り消せる）・未読 3
-    addTalk({
+    const coachTalk = addTalk({
       type: 'GROUP',
       name: 'サッカー指導者会',
       timeline: [
@@ -1288,7 +1292,12 @@
           photos: ['ゴールのネット'],
         },
         { from: coach, text: '施設の状況に入れておきました。', at: 2 * D - 30 },
-        { from: office1, text: '業者に連絡しました。来週の火曜に直します。', at: D + 3 * H },
+        {
+          from: office1,
+          text: '業者に連絡しました。来週の火曜に直します。',
+          at: D + 3 * H,
+          key: 'office',
+        },
         { from: s3, text: '（間違えて送ったメッセージ）', at: 5 * H, retracted: 5 * H - 2 },
         { from: coach, text: '明日の練習試合、集合は 8:30 でお願いします。', at: 2 * H },
         { from: s1, text: '了解です。ビブスは私が持っていきます。', at: 40 },
@@ -1324,6 +1333,7 @@
           text: '当番を守らない家は、名前を書いて全員に知らせましょう。',
           at: 3 * D,
           hidden: 2 * D,
+          hiddenBy: office2,
           key: 'hidden',
         },
         {
@@ -1340,7 +1350,8 @@
       unread: { [parent.id]: 3, [office2.id]: 2 },
       modes: { [parent.id]: 'OFF' },
     })
-    // 通報：非表示のメッセージは陸上の役員が通報し、事務局が非表示にした。もう 1 つは佐藤さんが通報した（「通報しました」の印）
+    // 通報：非表示のメッセージは陸上の役員が通報し、事務局が非表示にした（対応済み）。もう 1 つのメッセージは、
+    // 佐藤さん（「通報しました」の印）とバスケの役員の 2 人が通報した
     db.reports.push(
       {
         id: 1,
@@ -1350,7 +1361,8 @@
         comment: 'ほかの家庭を責める内容です',
         status: 'RESOLVED',
         context_from_message_id: 0,
-        created_at: ago(3 * D - 20),
+        created_at: ago((3 * D - 20) * MIN),
+        updated_at: ago((2 * D - 15) * MIN),
       },
       {
         id: 2,
@@ -1362,7 +1374,19 @@
         context_from_message_id: db.conversation_members.find(
           (r) => r.conversation_id === officerTalk.c.id && r.user_id === parent.id,
         ).joined_after_message_id,
-        created_at: ago(2 * D - 10),
+        created_at: ago((2 * D - 10) * MIN),
+        updated_at: ago((2 * D - 10) * MIN),
+      },
+      {
+        id: 3,
+        message_id: officerTalk.made.reported.id,
+        reporter_id: basketG[0].id,
+        reason: 'HARASSMENT',
+        comment: '',
+        status: 'OPEN',
+        context_from_message_id: 0,
+        created_at: ago((2 * D - 40) * MIN),
+        updated_at: ago((2 * D - 40) * MIN),
       },
     )
 
@@ -1522,6 +1546,88 @@
     })
     // 佐藤さん ⇔ 事務局（中村さん）：開いただけで 1 通もない（トーク一覧には出さない）
     addTalk({ type: 'DIRECT', people: [parent, office1], openedAt: D, timeline: [] })
+
+    // 通報への対応（SCR-58）を確かめるトーク：デモ用でない 2 人の個別メッセージ。
+    // 通報の前に取り消したもの・後に取り消したもの・前後 5 件の外のものを含む
+    const [quarrelA, quarrelB] = [soccerG[1], basketG[1]]
+    const quarrel = addTalk({
+      type: 'DIRECT',
+      people: [quarrelB, quarrelA],
+      timeline: [
+        { from: quarrelB, text: '来月の当番表を作りました。確認をお願いします。', at: 4 * D },
+        { from: quarrelA, text: '見ました。うちの回数が多くないですか？', at: 4 * D - 20 },
+        { from: quarrelB, text: 'くじで決めたので、そのままにしています。', at: 4 * D - 30 },
+        {
+          from: quarrelA,
+          text: '（間違えて、ほかの子の名前を書いたメッセージ）',
+          at: 4 * D - 40,
+          retracted: 4 * D - 42,
+        },
+        { from: quarrelB, text: '変えたい週があれば、教えてください。', at: 4 * D - 50 },
+        { from: quarrelA, text: '前の当番表のほうがよかったです。', at: 4 * D - 60 },
+        {
+          from: quarrelA,
+          text: 'どうせ何も考えていないのでしょう。もう任せられません。',
+          at: D + 5 * H,
+          key: 'reported',
+        },
+        { from: quarrelB, text: 'そういう言い方はやめてください。', at: D + 5 * H - 5 },
+        {
+          from: quarrelA,
+          text: '何度でも言います。役員を降りてください。',
+          at: D + 5 * H - 10,
+          photos: ['当番表'],
+          retracted: D + 2 * H,
+        },
+        { from: quarrelA, text: '返事がないですね。', at: D + 3 * H },
+        { from: quarrelB, text: '事務局に相談します。', at: D + H },
+        { from: quarrelA, text: '好きにしてください。', at: 20 * H },
+        { from: quarrelA, text: '来月の当番には出ません。', at: 10 * H },
+      ],
+      unread: { [quarrelA.id]: 1 }, // この未読の通知を、送れなかった通知（SCR-60）に使う
+    })
+    db.reports.push(
+      {
+        id: 4,
+        message_id: quarrel.made.reported.id,
+        reporter_id: quarrelB.id,
+        reason: 'HARASSMENT',
+        comment: '何度も同じことを言われて困っています',
+        status: 'IN_PROGRESS',
+        context_from_message_id: 0,
+        created_at: ago((D + 4 * H) * MIN),
+        updated_at: ago(18 * H * MIN),
+      },
+      // 事務局（中村さん）のメッセージへの通報：中村さんには見えず、もう 1 人の事務局（小島さん）にだけ見える
+      {
+        id: 5,
+        message_id: coachTalk.made.office.id,
+        reporter_id: s2.id,
+        reason: 'OTHER',
+        comment: '直す日は水曜と聞いています。確かめてもらえますか',
+        status: 'OPEN',
+        context_from_message_id: 0,
+        created_at: ago((D + 2 * H) * MIN),
+        updated_at: ago((D + 2 * H) * MIN),
+      },
+    )
+    // 対応の記録（古い順）
+    const act = (reportId, by, action, at, o = {}) =>
+      db.report_actions.push({
+        id: db.report_actions.length + 1,
+        report_id: reportId,
+        actor_id: by.id,
+        action,
+        to_status: o.to || null,
+        message_id: o.message || null,
+        note: o.note || null,
+        created_at: ago(at * MIN),
+      })
+    act(1, office2, 'STATUS_CHANGE', 2 * D + H, { to: 'IN_PROGRESS' })
+    act(1, office2, 'HIDE_MESSAGE', 2 * D, { message: officerTalk.made.hidden.id })
+    act(1, office2, 'NOTE', 2 * D - 10, { note: '本人に電話で話し、書き方に気をつけてもらう' })
+    act(1, office2, 'STATUS_CHANGE', 2 * D - 15, { to: 'RESOLVED' })
+    act(4, office1, 'STATUS_CHANGE', 18 * H, { to: 'IN_PROGRESS' })
 
     // お気に入り（本人だけが見られる）。山田さんのお気に入りのやめた人は一覧に出さない
     for (const [who, list] of [

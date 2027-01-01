@@ -6,7 +6,7 @@
 ;(function (root) {
   'use strict'
 
-  const { esc, md, hm, addDays, startOfDay, sameDay, waited, DAY } = root.U
+  const { esc, md, hm, mdhm, addDays, startOfDay, sameDay, waited, DAY } = root.U
   const S = root.Store
   const UI = root.UI
   const App = root.App
@@ -150,9 +150,22 @@
       )
     }
 
-    // 2. 対応が必要なこと：未回答の質問（部門ごとの件数・最長の待ち時間）と問い合わせ（dashboard.md 5.2）。
-    //    質問の中身は出さない。通報・送れなかった通知は 6 つ目の PR でデータを足す
+    // 2. 対応が必要なこと：未対応の通報・送れなかった通知・未回答の質問（部門ごとの件数・最長の待ち時間）・
+    //    問い合わせ（dashboard.md 5.2）。0 件の行は出さない。通報・質問の中身は出さない
     const todo = []
+    const openReports = S.reports(u, 'OPEN')
+    if (openReports.length) {
+      const doing = S.reports(u, 'IN_PROGRESS').length
+      const oldest = openReports[openReports.length - 1]
+      todo.push(
+        `<a class="row-link" href="#/admin/reports">🚩 未対応の通報 ${openReports.length} 件（${mdhm(oldest.created_at)} から${doing ? `。対応中 ${doing} 件` : ''}）→</a>`,
+      )
+    }
+    const failures = S.notificationFailures(u)
+    if (failures.length)
+      todo.push(
+        `<a class="row-link" href="#/admin/notification-failures">📭 送れなかった通知 ${failures.length} 件 →</a>`,
+      )
     const waitingQ = S.inbox(u, 'all', 'waiting')
     if (waitingQ.length) {
       const byDept = depts
@@ -173,8 +186,7 @@
     left.push(
       section(
         '⚠ 対応が必要',
-        `${todo.length ? todo.join('') : '<div class="empty-line">対応が必要なことはありません</div>'}
-         <div class="muted small">※ 未対応の通報・送れなかった通知は、6 つ目の PR でダミーデータを足して出します。</div>`,
+        todo.join('') || '<div class="empty-line">対応が必要なことはありません</div>',
       ),
     )
 
