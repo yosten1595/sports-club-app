@@ -1,0 +1,65 @@
+@import 'tailwindcss';
+@import '@nuxt/ui';
+@import '@fontsource/biz-udpgothic/400.css';
+@import '@fontsource/biz-udpgothic/700.css';
+
+/*
+ * 見た目の決まり（画面設計書 1.6）。色は黒（灰色を含む）・紺・赤の 3 色だけ。
+ * 紺：押せるもの・選んでいるもの・未読の数。赤：緊急・中止・使えない・入力の誤り・取り消せない操作だけ。
+ * 画面では Nuxt UI の名前で使う：text-default・text-muted・border-default・bg-muted・text-primary・text-error など。
+ */
+@theme static {
+  --font-sans:
+    'BIZ UDPGothic', 'Hiragino Sans', 'Noto Sans JP', 'Yu Gothic UI', ui-sans-serif, sans-serif;
+
+  /* 灰色 */
+  --color-ink-50: #f4f5f7;
+  --color-ink-100: #eceef1;
+  --color-ink-200: #dce0e4;
+  --color-ink-300: #c3c9cf;
+  --color-ink-400: #7b858f;
+  --color-ink-500: #59626c;
+  --color-ink-600: #47505a;
+  --color-ink-700: #343b43;
+  --color-ink-800: #272d34;
+  --color-ink-900: #1d2329;
+  --color-ink-950: #12161a;
+
+  /* 紺。500 が基本の色、50 が薄い面、100 が薄い面を重ねたとき、700 が塗った面を重ねたとき */
+  --color-navy-50: #eef2f7;
+  --color-navy-100: #dde5ef;
+  --color-navy-200: #bccbdf;
+  --color-navy-300: #8fa7c8;
+  --color-navy-400: #557aa9;
+  --color-navy-500: #1f3f6e;
+  --color-navy-600: #19345c;
+  --color-navy-700: #142b4d;
+  --color-navy-800: #10223d;
+  --color-navy-900: #0c1a2e;
+  --color-navy-950: #08111f;
+
+  /* 赤。500 が基本の色、700 が塗った面を重ねたとき */
+  --color-alert-50: #fdf1ef;
+  --color-alert-100: #fae0dd;
+  --color-alert-200: #f2bdb7;
+  --color-alert-300: #e48f86;
+  --color-alert-400: #cf574b;
+  --color-alert-500: #b42318;
+  --color-alert-600: #9f1e14;
+  --color-alert-700: #8a1a11;
+  --color-alert-800: #6b140d;
+  --color-alert-900: #4d0e09;
+  --color-alert-950: #2e0805;
+}
+
+:root {
+  --ui-text: var(--color-ink-900);
+  --ui-text-toned: var(--color-ink-900);
+  --ui-text-dimmed: var(
+    --color-ink-500
+  ); /* 薄すぎる灰色は読みにくいので使わない（明るさの比 4.5 以上） */
+  --ui-radius: 0.1875rem; /* rounded-md が 6px になる */
+
+  /* 下のタブの高さ。iPhone のホームバーの分を足す */
+  --tabs-height: calc(4rem + env(safe-area-inset-bottom, 0px));
+}

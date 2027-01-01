@@ -4,3 +4,5 @@ allowBuilds:
   cpu-features: false
   protobufjs: false
   ssh2: false
+  # Vue 2 と 3 の切り替え。はじめから Vue 3 用なので、動かさない
+  vue-demi: false

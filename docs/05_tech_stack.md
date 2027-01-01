@@ -324,9 +324,11 @@ E2E テスト（Playwright）は時間がかかるので、PR では主な流れ
 | パッケージ | 版 |
 |-----------|----|
 | nuxt | 4.7.1 |
-| vue | 3.5.47（3.5.48 は 11.5 の「公開から 1 日」を待ってから上げる） |
+| vue | 3.5.48 |
 | @nuxt/ui | 4.13.3 |
 | tailwindcss | 4.3.5 |
+| @iconify-json/lucide（印の絵。使う分だけをアプリに入れ、外のサーバーから読まない） | 1.2.171 |
+| @fontsource/biz-udpgothic（字体。自分のサーバーから配る） | 6.0.1 |
 | zod | 4.6.7 |
 | @vueuse/nuxt | 15.1.0 |
 | @vite-pwa/nuxt | 2.0.5 |
@@ -370,7 +372,7 @@ E2E テスト（Playwright）は時間がかかるので、PR では主な流れ
 - 上の版は、組み合わせて使えることを確かめた（各パッケージが求める相手の版（peerDependencies）と Node.js の版（engines）が合う。TypeScript は 11.1 の注のとおり実際に試した）。
 - 実装を始めるときに `package.json` と `pnpm-lock.yaml` で固定する。**版の正は `pnpm-lock.yaml`** とし、版を変えたらこの表も直す。
 - **公開から 1 日たっていない版は入れない**（pnpm 11 の既定の `minimumReleaseAge`）。乗っ取られたパッケージが公開されても、すぐに入れてしまわないための決まり。例外（`minimumReleaseAgeExclude`）は足さず、1 日待つか 1 つ前の版を使う。
-- インストールのときにスクリプトを動かしてよいパッケージは、`pnpm-workspace.yaml` の `allowBuilds` に `true` と書いたものだけにする（今は esbuild だけ）。動かさないと決めたものは `false` と書く（Testcontainers の中の cpu-features・protobufjs・ssh2。なくても動く）。
+- インストールのときにスクリプトを動かしてよいパッケージは、`pnpm-workspace.yaml` の `allowBuilds` に `true` と書いたものだけにする（今は esbuild だけ）。動かさないと決めたものは `false` と書く（Testcontainers の中の cpu-features・protobufjs・ssh2 と、Nuxt UI の中の vue-demi。なくても動く）。
 - 実装を始めるまでに新しい版が出ていたら、その時点の最新の安定版に合わせる（beta・RC・alpha は使わない）。
 
 ## 12. ほかの設計書で、あとで直すこと
