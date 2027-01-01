@@ -13,6 +13,8 @@ export default defineNuxtConfig({
   icon: {
     // 使う印だけをアプリに入れる。見つからなくても、外のサーバー（Iconify）には取りに行かない
     fallbackToApi: false,
+    // 既定は /api/ の下。/api/ は「ログインが必要なもの」だけにしたいので、外に出す
+    localApiEndpoint: '/_icons',
     clientBundle: {
       scan: { globInclude: ['app/**/*.vue', 'shared/**/*.ts'], globExclude: ['**/*.test.ts'] },
     },
@@ -28,6 +30,12 @@ export default defineNuxtConfig({
   },
   typescript: {
     strict: true,
+  },
+  hooks: {
+    // API のエラーは、Nuxt のエラーの画面より前に、共通の形の JSON にする
+    'nitro:config'(config) {
+      config.errorHandler = ['~~/server/error-handler', config.errorHandler ?? []].flat()
+    },
   },
   nitro: {
     typescript: {

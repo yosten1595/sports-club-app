@@ -1,0 +1,71 @@
+import { createError, type H3Error } from 'h3'
+
+/** API のエラーのコードと、ステータス・画面に出す文（API の共通の決まり 5 章・各機能定義書の「エラー・例外」） */
+const ERRORS = {
+  VALIDATION_ERROR: [400, '入力内容を確かめてください'],
+  UNAUTHORIZED: [401, 'ログインしてください'],
+  INVALID_CREDENTIALS: [401, 'メールアドレス（ログイン ID）またはパスワードが違います'],
+  FORBIDDEN: [403, 'この操作はできません'],
+  NOT_FOUND: [404, '見つかりませんでした'],
+  PAYLOAD_TOO_LARGE: [413, '送る内容が大きすぎます'],
+  TOO_MANY_REQUESTS: [429, '回数が多すぎます。しばらく待ってからお試しください'],
+  INTERNAL_ERROR: [500, 'うまくいきませんでした。もう一度お試しください'],
+} as const satisfies Record<string, [status: number, message: string]>
+
+export type ApiErrorCode = keyof typeof ERRORS
+
+export interface ApiErrorBody {
+  error: {
+    code: ApiErrorCode
+    message: string
+    /** 入力の間違い（400）のときだけ。項目ごとの理由 */
+    details?: { field: string; message: string }[]
+  }
+}
+
+/** API のエラーを作る。`throw apiError('NOT_FOUND')` のように使う */
+export function apiError(
+  code: ApiErrorCode,
+  options: { message?: string; details?: ApiErrorBody['error']['details'] } = {},
+): H3Error<ApiErrorBody> {
+  const [statusCode, defaultMessage] = ERRORS[code]
+  const { message = defaultMessage, details } = options
+  return createError({
+    statusCode,
+    message,
+    data: { error: { code, message, ...(details && { details }) } },
+  })
+}
+
+/** h3 が自分で投げたエラー（JSON が壊れている・その URL がない など）を、このアプリの形にする */
+const CODE_BY_STATUS: Partial<Record<number, ApiErrorCode>> = {
+  400: 'VALIDATION_ERROR',
+  404: 'NOT_FOUND',
+  405: 'NOT_FOUND',
+  413: 'PAYLOAD_TOO_LARGE',
+}
+
+/** 投げられたエラーから、応答のステータスと中身を決める。思わぬエラーは、中身を見せずに 500 にする */
+export function toErrorResponse(error: H3Error): { status: number; body: ApiErrorBody } {
+  const body = error.data as ApiErrorBody | undefined
+  if (body?.error?.code && body.error.code in ERRORS) {
+    return { status: error.statusCode, body }
+  }
+  const code = (!error.unhandled && CODE_BY_STATUS[error.statusCode]) || 'INTERNAL_ERROR'
+  const known = apiError(code)
+  return { status: known.statusCode, body: known.data! }
+}
+
+/**
+ * ログに残す、エラーの説明。Drizzle のエラーの文には、SQL に渡した値（メールアドレスなど）が入るので、
+ * そのままは出さず、SQL の文と、元の DB のエラーだけにする（API の共通の決まり 12 章）。
+ */
+export function describeError(error: unknown): string {
+  if (!(error instanceof Error)) return 'Error ではないものが投げられました'
+  if ('query' in error && 'params' in error) {
+    return `DB の処理に失敗：${String(error.query)}\n${describeError(error.cause)}`
+  }
+  const code = 'code' in error ? ` [${String(error.code)}]` : ''
+  const cause = error.cause instanceof Error ? `\n原因：${describeError(error.cause)}` : ''
+  return `${error.stack ?? error.message}${code}${cause}`
+}
