@@ -34,9 +34,9 @@ afterEach(() => {
 
 describe('画面の枠', () => {
   it('ログインしていない人には、画面名だけを出し、メニューもベルも出さない', async () => {
-    await open('/', null)
+    await open('/login', null, 'エラー')
 
-    expect(screen.getByRole('heading', { level: 1, name: 'スポーツクラブ連絡アプリ' })).toBeTruthy()
+    expect(screen.getByRole('heading', { level: 1, name: 'エラー' })).toBeTruthy()
     expect(screen.queryAllByRole('navigation')).toEqual([])
     expect(screen.queryAllByRole('link')).toEqual([])
   })
