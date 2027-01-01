@@ -3,7 +3,7 @@ import { drizzle } from 'drizzle-orm/node-postgres'
 import pg from 'pg'
 import { afterAll, beforeAll, inject } from 'vitest'
 import * as schema from '../../server/db/schema/index.ts'
-import { TEMPLATE_DATABASE } from './postgres.ts'
+import { APP_USER_PASSWORD, TEMPLATE_DATABASE } from './postgres.ts'
 
 function open(connectionString: string) {
   const pool = new pg.Pool({ connectionString })
@@ -14,7 +14,8 @@ export type TestDatabase = ReturnType<typeof open>['db']
 
 /**
  * テストのファイルごとに、新しい DB を 1 つ作る。ファイルどうしを並べて動かしても、データが混ざらない。
- * つなぐのは DB の持ち主（RLS がかからない）なので、データの用意と制約の確かめに使う。
+ * - db：DB の持ち主でつなぐ。RLS がかからないので、データの用意と制約の確かめに使う
+ * - appUserUrl：アプリと同じ app_user の接続先。RLS の確かめに使う
  */
 export function useTestDatabase() {
   const name = `test_${randomUUID().replaceAll('-', '')}`
@@ -46,6 +47,13 @@ export function useTestDatabase() {
     get db(): TestDatabase {
       if (!opened) throw new Error('テストの DB は、テストの中で使ってください')
       return opened.db
+    },
+    get appUserUrl(): string {
+      const url = new URL(inject('postgresUrl'))
+      url.pathname = `/${name}`
+      url.username = schema.appUser.name
+      url.password = encodeURIComponent(APP_USER_PASSWORD)
+      return url.toString()
     },
   }
 }

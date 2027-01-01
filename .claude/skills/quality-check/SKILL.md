@@ -48,7 +48,7 @@ pnpm build       # 本番ビルド
 
 ### サーバー・権限・RLS（いちばん手厚くする）
 - **権限表のテスト**：要件定義書 4.1 の権限表を、ロール × 操作の表としてテストのデータに書き、すべての組み合わせで「できる」「できない（404）」を確かめる。API を足したら、この表に足す。
-- **RLS のテスト**：サーバーの処理を通さずに、アプリと同じ DB のユーザーで直接問い合わせ、ほかの部門の行・参加していないトークの行が返らないことを確かめる。
+- **RLS のテスト**：サーバーの処理を通さずに、アプリと同じ DB のユーザーで直接問い合わせ、ほかの部門の行・参加していないトークの行が返らないことを確かめる。接続先は `useTestDatabase()` の `appUserUrl`（`db` は DB の持ち主なので、RLS がかからない）。例：`tests/server/db/access.test.ts`
 - DB は、`tests/support/database.ts` の `useTestDatabase()` で、テストのファイルごとに新しいものを使う。利用者・部門は `tests/support/factories.ts` の `createUser`・`createDepartment` で作る。
 - DB が断ることを確かめるときは、**どの制約で断られたか**まで確かめる（ほかの理由の失敗を、成功と取り違えないため）。
 - サーバーのテストだけを動かす：`pnpm exec vitest run --project server`
