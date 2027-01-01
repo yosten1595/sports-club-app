@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto'
-import { departments, users } from '../../server/db/schema/index.ts'
+import { hashPassword } from 'better-auth/crypto'
+import { accounts, departments, memberships, users } from '../../server/db/schema/index.ts'
+import type { Role } from '../../shared/roles.ts'
 import type { TestDatabase } from './database.ts'
 
 type NewUser = typeof users.$inferInsert
@@ -33,4 +35,31 @@ export async function createDepartment(db: TestDatabase, values: Partial<NewDepa
     .values({ name: `部門 ${uniqueText()}`, sortOrder: 1, ...values })
     .returning()
   return department!
+}
+
+export const PASSWORD = 'correct-password1'
+let passwordHash: Promise<string> | undefined
+
+/** ログインできる人を作る（パスワードは PASSWORD）。クラブ会員の所属はいつも付く */
+export async function createMember(
+  db: TestDatabase,
+  values: Partial<NewUser> = {},
+  roles: [Role, departmentId?: number][] = [],
+) {
+  const user = await createUser(db, values)
+  passwordHash ??= hashPassword(PASSWORD)
+  await db.insert(accounts).values({
+    userId: user.id,
+    providerId: 'credential',
+    accountId: String(user.id),
+    password: await passwordHash,
+  })
+  await db.insert(memberships).values(
+    [['CLUB_MEMBER'] as [Role, number?], ...roles].map(([role, departmentId]) => ({
+      userId: user.id,
+      role,
+      departmentId,
+    })),
+  )
+  return user
 }

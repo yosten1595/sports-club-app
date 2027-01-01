@@ -3,7 +3,7 @@ import { drizzle } from 'drizzle-orm/node-postgres'
 import pg from 'pg'
 import { afterAll, beforeAll, inject } from 'vitest'
 import * as schema from '../../server/db/schema/index.ts'
-import { APP_USER_PASSWORD, TEMPLATE_DATABASE } from './postgres.ts'
+import { APP_PASSWORDS, TEMPLATE_DATABASE } from './postgres.ts'
 
 function open(connectionString: string) {
   const pool = new pg.Pool({ connectionString })
@@ -16,6 +16,7 @@ export type TestDatabase = ReturnType<typeof open>['db']
  * テストのファイルごとに、新しい DB を 1 つ作る。ファイルどうしを並べて動かしても、データが混ざらない。
  * - db：DB の持ち主でつなぐ。RLS がかからないので、データの用意と制約の確かめに使う
  * - appUserUrl：アプリと同じ app_user の接続先。RLS の確かめに使う
+ * - authUserUrl：ログイン用の app_auth の接続先
  */
 export function useTestDatabase() {
   const name = `test_${randomUUID().replaceAll('-', '')}`
@@ -40,8 +41,17 @@ export function useTestDatabase() {
 
   afterAll(async () => {
     await opened?.pool.end()
-    await runAsAdmin(`DROP DATABASE IF EXISTS ${name}`)
+    // アプリの処理（withUser など）がつないだままの接続も切る
+    await runAsAdmin(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`)
   })
+
+  const urlFor = (user: string, password: string) => {
+    const url = new URL(inject('postgresUrl'))
+    url.pathname = `/${name}`
+    url.username = user
+    url.password = encodeURIComponent(password)
+    return url.toString()
+  }
 
   return {
     get db(): TestDatabase {
@@ -49,11 +59,10 @@ export function useTestDatabase() {
       return opened.db
     },
     get appUserUrl(): string {
-      const url = new URL(inject('postgresUrl'))
-      url.pathname = `/${name}`
-      url.username = schema.appUser.name
-      url.password = encodeURIComponent(APP_USER_PASSWORD)
-      return url.toString()
+      return urlFor(schema.appUser.name, APP_PASSWORDS.appUser)
+    },
+    get authUserUrl(): string {
+      return urlFor(schema.authUser.name, APP_PASSWORDS.authUser)
     },
   }
 }

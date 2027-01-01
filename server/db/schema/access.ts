@@ -8,6 +8,12 @@ import { pgPolicy, pgRole } from 'drizzle-orm/pg-core'
 export const appUser = pgRole('app_user').existing()
 
 /**
+ * ログイン用の DB のユーザー。server/utils/auth/ の中だけで使う（account.md 9 章）。
+ * ログインの前は「ログイン中の人の ID」がないので、行ごとには絞らない。代わりに、触れるテーブルと操作を絞る。
+ */
+export const authUser = pgRole('app_auth').existing()
+
+/**
  * ポリシーで使う、ログイン中の人についての条件。app.* は drizzle/0001_access_functions.sql の関数。
  * (SELECT …) で包むと、行ごとではなく、問い合わせごとに 1 回だけ調べる。
  */
@@ -20,3 +26,12 @@ export const coachedStudentIds = sql`(SELECT app.coached_student_ids())`
 /** 条件に合う行だけを、ふつうの処理用のユーザーが読めるようにする */
 export const readPolicy = (table: string, using: SQL) =>
   pgPolicy(`${table}_select`, { for: 'select', to: appUser, using })
+
+/** ログイン用のユーザーが、すべての行を使えるようにする。使える操作は、GRANT（drizzle/ の SQL）と合わせる */
+export const authPolicy = (table: string, operation: 'select' | 'all') =>
+  pgPolicy(`${table}_auth`, {
+    for: operation,
+    to: authUser,
+    using: sql`true`,
+    ...(operation === 'all' && { withCheck: sql`true` }),
+  })

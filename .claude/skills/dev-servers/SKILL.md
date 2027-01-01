@@ -28,14 +28,15 @@ description: 開発環境（Docker Compose の PostgreSQL・S3 互換のエミ�
    - 空いていれば何もしない。使用中なら占有しているプロセスを PID 指定で停止する。
    - 止められなかった場合は、ユーザーに伝えて判断を仰ぐ。
 4. マイグレーションを適用する（DB を作り直したとき・マイグレーションを足したとき）：`pnpm db:migrate`
-   - 接続先は `.env` の `MIGRATION_DATABASE_URL`（DB の持ち主）。アプリ用のユーザー `app_user` も、`DATABASE_URL` に書いたパスワードで作る。`.env` がなければ `.env.example` をコピーして作る。適用済みのものは飛ばすので、何度動かしてもよい。
+   - 接続先は `.env` の `MIGRATION_DATABASE_URL`（DB の持ち主）。アプリ用のユーザー `app_user`・ログイン用のユーザー `app_auth` も、`DATABASE_URL`・`AUTH_DATABASE_URL` に書いたパスワードで作る。`.env` がなければ `.env.example` をコピーして作る。適用済みのものは飛ばすので、何度動かしてもよい。
+   - デモの人を入れる（利用者が 1 人もいないときだけ入る）：`pnpm db:seed`。パスワードはすべて `password123`。事務局 `jimu@example.com`・指導者 `coach@example.com`・保護者 `parent@example.com`・子 `sakura01`・会員 `member@example.com`
 5. Nuxt のアプリを起動する：`pnpm dev`
    - ログに `http://localhost:3000` が出ることを確かめる。ほかのポートが出たら、止めて手順 3 からやり直す。
 6. 通知・催促を確かめるときだけ、ワーカーも起動する：`pnpm worker:dev`
 7. 送られたメールは http://localhost:8025 （Mailpit）で見る。
 8. 確認が終わったら、**自分で起動したサーバーだけ**を止める（ポート番号から PID を特定して停止する）。Docker のコンテナは、ユーザーに頼まれない限り止めない。
 
-> `pnpm dev` は `package.json` にある。`pnpm db:migrate` も同じ。`pnpm worker:dev` はワーカーを作る Issue で作る。作ったら、ここと実際の名前を合わせる。
+> `pnpm dev` は `package.json` にある。`pnpm db:migrate`・`pnpm db:seed` も同じ。`pnpm worker:dev` はワーカーを作る Issue で作る。作ったら、ここと実際の名前を合わせる。
 > PowerShell から pnpm を動かすときは `pnpm.cmd` と書く（`pnpm` だと pnpm.ps1 が実行ポリシーで止まる）。
 
 ## してはいけないこと

@@ -217,12 +217,42 @@ describe('app_user ができないこと', () => {
     await expectDenied(`DELETE FROM ${table}`)
   })
 
-  it('RLS を飛ばせるユーザーではない', async () => {
+  it.each(['app_user', 'app_auth'])('%s は、RLS を飛ばせるユーザーではない', async (name) => {
     const { rows } = await database.db.execute(
-      sql`SELECT rolsuper, rolbypassrls, rolcreaterole, rolcreatedb FROM pg_roles WHERE rolname = 'app_user'`,
+      sql`SELECT rolsuper, rolbypassrls, rolcreaterole, rolcreatedb FROM pg_roles WHERE rolname = ${name}`,
     )
     expect(rows).toEqual([
       { rolsuper: false, rolbypassrls: false, rolcreaterole: false, rolcreatedb: false },
+    ])
+  })
+})
+
+describe('ログイン用のユーザー（app_auth）', () => {
+  it.each(['accounts', 'sessions', 'rate_limits'])(
+    '%s は、app_user では読めない',
+    async (table) => {
+      const error = await withUser(ids.事務局, (tx) =>
+        tx.execute(sql.raw(`SELECT FROM ${table}`)),
+      ).then(
+        () => undefined,
+        (reason: Error) => reason.cause,
+      )
+      expect(error).toMatchObject({ code: '42501' })
+    },
+  )
+
+  it('決めたテーブルと操作だけを使える', async () => {
+    const { rows } = await database.db.execute<{ allowed: string }>(
+      sql`SELECT table_name || ':' || string_agg(privilege_type, ',' ORDER BY privilege_type) AS allowed
+          FROM information_schema.role_table_grants WHERE grantee = 'app_auth'
+          GROUP BY table_name ORDER BY table_name`,
+    )
+    expect(rows.map((row) => row.allowed)).toEqual([
+      'accounts:SELECT',
+      'memberships:SELECT',
+      'rate_limits:DELETE,INSERT,SELECT,UPDATE',
+      'sessions:DELETE,INSERT,SELECT,UPDATE',
+      'users:SELECT',
     ])
   })
 })
