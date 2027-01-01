@@ -1,2 +1,6 @@
 allowBuilds:
   esbuild: true
+  # Testcontainers の中の部品。SSH の高速化などの任意の処理なので、動かさない
+  cpu-features: false
+  protobufjs: false
+  ssh2: false

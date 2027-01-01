@@ -221,6 +221,7 @@ Nuxt 4 の標準の形に合わせる。
 │   └── db/              … Drizzle のテーブルの定義・RLS のポリシー
 ├── shared/              … 画面とサーバーの両方で使うもの（Zod の入力チェック・型・定数）
 ├── worker/              … ワーカー（通知の送信・催促）
+├── scripts/             … 手元や本番で動かすコマンド（マイグレーションの適用など）
 ├── drizzle/             … マイグレーションの SQL
 ├── public/              … アイコンなど
 ├── tests/               … DB を使うテスト・E2E テスト
@@ -238,6 +239,7 @@ Nuxt 4 の標準の形に合わせる。
 | ワーカー | `pnpm worker:dev` | − |
 
 - 起動は `docker compose up -d --wait`（スキル `dev-servers`）。DB・写真・メールのデータは Docker のボリュームに残る。
+- テーブルを変えるときは、`server/db/schema/` を直し、`pnpm db:generate --name <変更の名前>` でマイグレーションの SQL を作り、`pnpm db:migrate` で手元の DB に適用する。**main に入ったマイグレーションの SQL は、あとから書き換えない**（適用済みの DB には効かないため）。
 - 秘密の値（DB のパスワード・セッションの鍵・VAPID の鍵など）は `.env` に書き、リポジトリには入れない。`.env.example` に項目の名前（と、手元の開発用の DB・エミュレーターの値）を書く。
 - S3 互換のエミュレーター（S3Mock）は、期限付きの URL の**署名を確かめない**。期限切れ・改ざんされた URL もここでは開けてしまうので、「見てよい人にだけ URL を渡す」ことは、サーバーの処理のテストで確かめる（5.3）。
 
@@ -358,7 +360,8 @@ E2E テスト（Playwright）は時間がかかるので、PR では主な流れ
 | @vue/test-utils | 2.6.0 |
 | happy-dom（テストの中のブラウザの代わり） | 21.0.4 |
 | eslint-config-prettier（整形は Prettier に任せる） | 10.2.0 |
-| @testcontainers/postgresql | 12.2.3 |
+| @testcontainers/postgresql | 12.2.4 |
+| @types/pg（pg の型） | 8.23.1 |
 | @playwright/test | 1.66.1 |
 
 ### 11.5 版の決まり
@@ -366,7 +369,7 @@ E2E テスト（Playwright）は時間がかかるので、PR では主な流れ
 - 上の版は、組み合わせて使えることを確かめた（各パッケージが求める相手の版（peerDependencies）と Node.js の版（engines）が合う。TypeScript は 11.1 の注のとおり実際に試した）。
 - 実装を始めるときに `package.json` と `pnpm-lock.yaml` で固定する。**版の正は `pnpm-lock.yaml`** とし、版を変えたらこの表も直す。
 - **公開から 1 日たっていない版は入れない**（pnpm 11 の既定の `minimumReleaseAge`）。乗っ取られたパッケージが公開されても、すぐに入れてしまわないための決まり。例外（`minimumReleaseAgeExclude`）は足さず、1 日待つか 1 つ前の版を使う。
-- インストールのときにスクリプトを動かしてよいパッケージは、`pnpm-workspace.yaml` の `allowBuilds` に書いたものだけにする（今は esbuild だけ）。
+- インストールのときにスクリプトを動かしてよいパッケージは、`pnpm-workspace.yaml` の `allowBuilds` に `true` と書いたものだけにする（今は esbuild だけ）。動かさないと決めたものは `false` と書く（Testcontainers の中の cpu-features・protobufjs・ssh2。なくても動く）。
 - 実装を始めるまでに新しい版が出ていたら、その時点の最新の安定版に合わせる（beta・RC・alpha は使わない）。
 
 ## 12. ほかの設計書で、あとで直すこと
