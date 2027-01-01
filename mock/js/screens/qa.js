@@ -93,7 +93,7 @@
         .join('')}</div>`,
     )
     parts.push(
-      `<div class="qa-urgent">急ぎのとき（今日の練習に遅れる・けがをした など）は、電話でご連絡ください <a href="${ctx.menuHref('#/contacts')}">連絡先</a></div>`,
+      `<div class="qa-urgent">急ぎのとき（${S.showsScope(u) ? '今日の練習に遅れる・けがをした' : '今日の行事に遅れる・行事でけがをした'} など）は、電話でご連絡ください <a href="${ctx.menuHref('#/contacts')}">連絡先</a></div>`,
     )
     if (tab === 'faq') parts.push(faqTab(ctx))
     else if (tab === 'mine') parts.push(mineTab(ctx))
@@ -684,14 +684,15 @@
 
   const notChild = (u) => !S.isChild(u)
   App.route('/qa', {
-    title: '質問・Q&A',
+    // 部門なしの会員は、質問はできず問い合わせだけ（画面設計書 1.5 のメニューと同じ名前）
+    title: (u) => (S.showsScope(u) ? '質問・Q&A' : '問い合わせ・Q&A'),
     scope: true,
     records: true,
     allow: notChild,
     render: qaPage,
   })
   App.route('/questions/:id', {
-    title: '質問・問い合わせ',
+    title: (u) => (S.showsScope(u) ? '質問・問い合わせ' : '問い合わせ'),
     back: true,
     allow: notChild,
     render: detail,

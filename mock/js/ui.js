@@ -335,8 +335,11 @@
     // 事務局は部門の予定に答える人ではない。全体の予定だけ自分の分を出す
     for (const p of people) rows.push(attendanceRow(ctx, ev, p))
     if (!rows.length) return ''
-    const late = S.afterDeadline(ev, ctx.now) && S.canAnswer(ev, ctx.now)
-    return `<div class="att">${rows.join('')}${late ? '<div class="att-note">回答期限を過ぎています（始まるまでは答えられます）</div>' : ''}</div>`
+    // 案内は、ボタンのある人にだけ出す（集計だけの指導者・事務局には出さない）
+    const open = people.length > 0 && S.canAnswer(ev, ctx.now)
+    const late = open && S.afterDeadline(ev, ctx.now)
+    const multi = open && !sameDay(ev.starts_at, ev.ends_at)
+    return `<div class="att">${rows.join('')}${multi ? `<div class="att-note">1 日でも出るなら「${ev.department_id == null ? '参加' : '出席'}」を選び、メモに書いてください</div>` : ''}${late ? '<div class="att-note">回答期限を過ぎています（始まるまでは答えられます）</div>' : ''}</div>`
   }
 
   function attendanceRow(ctx, ev, person) {
@@ -354,6 +357,9 @@
     if (a && a.status) {
       const by = S.user(a.answered_by)
       note = `<div class="att-by">${esc(by ? by.given_name : '')}さんが回答（${mdhm(a.answered_at)}）</div>`
+      // メモは答えたあとに書ける（attendance.md UC-ATT-01）
+      if (a.memo || open)
+        note += `<div class="att-memo">${a.memo ? `<span>メモ：${esc(a.memo)}</span>` : ''}${open ? `<button class="link" data-action="ev-memo" data-id="${ev.id}" data-person="${person.id}">${a.memo ? 'メモを直す' : 'メモを書く'}</button>` : ''}</div>`
     } else {
       // 日付が変わって未回答に戻った人には、前の回答を添える（attendance.md 5.4）
       const prev = a && a.previous_status ? labels[a.previous_status === 'PRESENT' ? 0 : 1] : ''

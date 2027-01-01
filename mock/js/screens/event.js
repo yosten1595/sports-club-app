@@ -5,7 +5,7 @@
 ;(function (root) {
   'use strict'
 
-  const { esc, icon, md, mdhm, addDays, startOfDay } = root.U
+  const { esc, icon, md, mdhm, addDays, startOfDay, sameDay } = root.U
   const { dateOnly } = root.MockData
   const S = root.Store
   const UI = root.UI
@@ -110,7 +110,7 @@
         <div class="place-name">${esc(p.name)}${p.retired_at ? '（使用停止）' : ''}</div>
         <div class="place-addr">${esc(p.address)} <a href="${mapUrl(p.address)}" target="_blank" rel="noopener">地図で開く</a></div>
         ${p.note ? `<div class="muted small">${esc(p.note)}</div>` : ''}
-        ${photos.length ? `<div class="photos">${photos.map((i) => UI.photoThumb(i.label, i.id)).join('')}</div>` : ''}
+        ${photos.length ? `<div class="photos">${photos.map((i) => UI.photoButton(i.label, i.id)).join('')}</div>` : ''}
         ${statuses.map((s) => `<div class="status-line ${s.stage === 'UNAVAILABLE' ? 'ng' : 'warn'}">${S.statusLabel(s.stage)}：${esc(s.body)}</div>`).join('')}
       </div>`
   }
@@ -121,20 +121,10 @@
     const parts = []
     if (ev.attendance_deadline)
       parts.push(`<div class="muted">回答期限 ${mdhm(ev.attendance_deadline)}</div>`)
-    // 自分・子のボタン（ホームと同じ部品）。メモは答えたあとに書ける
+    // 自分・子のボタン（ホームと同じ部品）。メモも中に入っている
     const people = S.answerablePeople(u, ev)
     if (people.length) {
       parts.push(UI.attendanceBlock(ctx, ev, { counts: false }))
-      const memos = people
-        .map((p) => {
-          const a = S.attendance(ev.id, p.id)
-          if (!a || !a.status) return ''
-          const who = p.id === u.id ? '自分' : p.given_name
-          return `<div class="memo-row"><span class="muted">${esc(who)}のメモ：</span>${a.memo ? esc(a.memo) : '<span class="muted">なし</span>'}
-            ${S.canAnswer(ev, now) ? `<button class="link" data-action="ev-memo" data-id="${ev.id}" data-person="${p.id}">メモを書く</button>` : ''}</div>`
-        })
-        .join('')
-      if (memos) parts.push(`<div class="memos">${memos}</div>`)
       if (!S.canAnswer(ev, now) && !ev.canceled_at)
         parts.push('<div class="muted small">予定が始まったので、出欠は変えられません。</div>')
     }
@@ -241,7 +231,7 @@
     const a = S.attendance(ev.id, person.id)
     UI.dialog({
       title: `${person.id === u.id ? '自分' : `${person.given_name}さん`}の出欠のメモ`,
-      body: `<label class="field">事情（例：1 日目だけ出ます、30 分遅れます）<textarea name="memo" maxlength="200" rows="3">${esc(a && a.memo ? a.memo : '')}</textarea></label>`,
+      body: `${sameDay(ev.starts_at, ev.ends_at) ? '' : `<p>1 日でも出るなら「${ev.department_id == null ? '参加' : '出席'}」を選び、ここに事情を書いてください</p>`}<label class="field">事情（例：1 日目だけ出ます、30 分遅れます）<textarea name="memo" maxlength="200" rows="3">${esc(a && a.memo ? a.memo : '')}</textarea></label>`,
       ok: '保存',
       onOk: (form) => {
         S.setMemo(ev, person.id, form.memo.value.trim(), u)

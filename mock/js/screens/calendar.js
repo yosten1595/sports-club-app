@@ -95,6 +95,14 @@
       )
     }
     const dayEvents = eventsOnDay(list, selected)
+    // 前後の月のはみ出した日は数えない
+    const emptyMonth = !list.some(
+      (e) => new Date(e.starts_at) < next && new Date(e.ends_at) > first,
+    )
+    const dayHtml = emptyMonth
+      ? '<div class="empty-line">この月の予定はありません</div>'
+      : `<h2 class="section-title">${md(selected.toISOString())}</h2>
+        ${dayEvents.length ? dayEvents.map((e) => dayCard(ctx, e, selected)).join('') : '<div class="empty-line">予定はありません</div>'}`
     return `
       <div class="cal-nav">
         <a class="icon-btn" href="${link(ctx, { d: dateOnly(prev) })}" aria-label="前の月">‹</a>
@@ -107,8 +115,7 @@
         ${cells.join('')}
       </div>
       <section class="section">
-        <h2 class="section-title">${md(selected.toISOString())}</h2>
-        ${dayEvents.length ? dayEvents.map((e) => dayCard(ctx, e, selected)).join('') : '<div class="empty-line">予定はありません</div>'}
+        ${dayHtml}
       </section>`
   }
 
