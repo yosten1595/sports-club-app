@@ -34,6 +34,8 @@ export const clubSettings = pgTable(
   (t) => [
     check('club_settings_single_row_check', sql`${t.id} = 1`),
     readPolicy('club_settings', isActive),
+    // ログイン画面に名前を出すため。読める列は、名前だけにしている（drizzle/0007）
+    authPolicy('club_settings', 'select'),
   ],
 )
 

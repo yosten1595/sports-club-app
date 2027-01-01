@@ -15,7 +15,11 @@ const bodyOf = (code: string) => ({ error: { code, message: expect.any(String) }
 describe('ログインの確かめ', () => {
   // 増やすときは、ログインの前に使うものか（API の共通の決まり 2 章）を確かめる
   it('ログインしなくても使える API は、決めたものだけ', () => {
-    expect([...PUBLIC_APIS].sort()).toEqual(['POST /api/auth/login', 'POST /api/auth/logout'])
+    expect([...PUBLIC_APIS].sort()).toEqual([
+      'GET /api/auth/club',
+      'POST /api/auth/login',
+      'POST /api/auth/logout',
+    ])
   })
 
   const closed = apiRoutes

@@ -254,6 +254,14 @@ describe('ログイン用のユーザー（app_auth）', () => {
       'sessions:DELETE,INSERT,SELECT,UPDATE',
       'users:SELECT',
     ])
+
+    // 列ごとに許しているもの。クラブは名前だけで、代表番号は読めない
+    const { rows: columns } = await database.db.execute<{ allowed: string }>(
+      sql`SELECT table_name || '.' || column_name || ':' || privilege_type AS allowed
+          FROM information_schema.role_column_grants
+          WHERE grantee = 'app_auth' AND table_name = 'club_settings'`,
+    )
+    expect(columns.map((row) => row.allowed)).toEqual(['club_settings.name:SELECT'])
   })
 })
 
