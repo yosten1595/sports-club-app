@@ -1,6 +1,6 @@
 // pnpm db:migrate：MIGRATION_DATABASE_URL の DB に、アプリ用のユーザーを用意してマイグレーションを適用する
 import { migrateDatabase } from '../server/db/migrate.ts'
-import { appUser } from '../server/db/schema/access.ts'
+import { appUser, authUser } from '../server/db/schema/access.ts'
 
 function fail(message: string): never {
   console.error(message)
@@ -8,18 +8,22 @@ function fail(message: string): never {
 }
 
 const ownerUrl = process.env.MIGRATION_DATABASE_URL
-const appUrl = process.env.DATABASE_URL
-if (!ownerUrl || !appUrl) {
-  fail(
-    'MIGRATION_DATABASE_URL か DATABASE_URL がありません。.env を .env.example に合わせてください。',
-  )
+if (!ownerUrl) {
+  fail('MIGRATION_DATABASE_URL がありません。.env を .env.example に合わせてください。')
 }
 
-const { username, password } = new URL(appUrl)
-// DB の持ち主のままだと、見られる範囲の決まり（RLS）がかからないので、ここで気づけるようにする
-if (username !== appUser.name || !password) {
-  fail(`DATABASE_URL は、${appUser.name} とそのパスワードにしてください（.env.example を参照）。`)
+/** 接続先からパスワードを取り出す。DB の持ち主のままだと RLS がかからないので、ここで気づけるようにする */
+function passwordOf(variable: string, expectedUser: string) {
+  const value = process.env[variable]
+  const url = value ? new URL(value) : undefined
+  if (url?.username !== expectedUser || !url.password) {
+    fail(`${variable} は、${expectedUser} とそのパスワードにしてください（.env.example を参照）。`)
+  }
+  return decodeURIComponent(url.password)
 }
 
-await migrateDatabase(ownerUrl, decodeURIComponent(password))
+await migrateDatabase(ownerUrl, {
+  appUser: passwordOf('DATABASE_URL', appUser.name),
+  authUser: passwordOf('AUTH_DATABASE_URL', authUser.name),
+})
 console.log('マイグレーションを適用しました。')

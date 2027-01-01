@@ -12,6 +12,7 @@ import {
 import { ROLES } from '../../../shared/roles.ts'
 import {
   activeUserId,
+  authPolicy,
   childIds,
   coachedStudentIds,
   isActive,
@@ -82,6 +83,7 @@ export const memberships = pgTable(
       'memberships',
       sql`${isOffice} OR ${t.userId} = ${activeUserId} OR ${t.userId} IN ${childIds}`,
     ),
+    authPolicy('memberships', 'select'),
   ],
 )
 

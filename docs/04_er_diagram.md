@@ -765,6 +765,17 @@ erDiagram
 | | department_id | bigint | ○ | |
 | | role | varchar(20) | − | |
 | guardian_students | guardian_id・student_id | bigint（2 つで主キー） | − | |
+| accounts | user_id | bigint | − | |
+| | provider_id・account_id | varchar(20) | − | |
+| | password | varchar(255) | − | |
+| sessions | user_id | bigint | − | |
+| | token | varchar(64) | − | |
+| | ip_address | varchar(45)（IPv6 の長さ） | ○ | |
+| | user_agent | varchar(255)（長いものは切る） | ○ | |
+| | expires_at | timestamptz(3) | − | |
+| rate_limits | key_hash | char(64)（主キー） | − | |
+| | count | integer | − | |
+| | window_started_at・expires_at | timestamptz(3) | − | |
 
 ## 5. 今後決めること
 

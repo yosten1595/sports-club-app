@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm'
 import { boolean, check, pgTable, varchar } from 'drizzle-orm/pg-core'
-import { activeUserId, childIds, isOffice, readPolicy } from './access.ts'
+import { activeUserId, authPolicy, childIds, isOffice, readPolicy } from './access.ts'
 import { createdAt, primaryId, timestamptz, updatedAt } from './columns.ts'
 
 /** 利用者。Better Auth の user にあたる（ER 図 2.1.1） */
@@ -32,5 +32,6 @@ export const users = pgTable(
       sql`${t.nameKana} = ${t.familyNameKana} || ' ' || ${t.givenNameKana}`,
     ),
     readPolicy('users', sql`${isOffice} OR ${t.id} = ${activeUserId} OR ${t.id} IN ${childIds}`),
+    authPolicy('users', 'select'),
   ],
 )
