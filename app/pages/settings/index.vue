@@ -12,7 +12,7 @@ async function logOut() {
     // 画面を読み込み直して、前の人の情報をブラウザの中から消す
     await navigateTo('/login', { external: true, replace: true })
   } catch (error) {
-    toast.add({ title: errorMessage(error), color: 'error' })
+    toast.add({ title: errorMessage(error), color: 'error', close: false })
     sending.value = false
   }
 }

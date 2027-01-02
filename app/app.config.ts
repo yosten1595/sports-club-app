@@ -31,6 +31,20 @@ export default defineAppConfig({
       variants: { variant: { outline: 'ring-default' } },
       defaultVariants: { size: 'xl' },
     },
-    formField: { slots: { label: 'text-base font-bold' } },
+    // 黒い面に白い文字。文の長さに合わせた幅にする。数秒で消えるので、×（close）は付けない
+    toast: {
+      slots: {
+        root: 'mx-auto w-fit max-w-full rounded-md bg-inverted px-4 py-2.5 ring-0',
+        wrapper: 'w-auto',
+        title: 'text-base font-normal text-inverted',
+      },
+    },
+    formField: {
+      slots: {
+        label: 'text-base font-bold',
+        error: 'mt-0 text-sm leading-[1.55]',
+        help: 'mt-0 text-sm leading-[1.55]',
+      },
+    },
   },
 })
