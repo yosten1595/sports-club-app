@@ -300,6 +300,50 @@ describe('招待する', () => {
     expect(invite.mock.calls[0]![0]).toMatchObject({ role: 'OFFICE', guardianId: null })
   })
 
+  it('保護者の文字を入れたまま選んでいなければ、送らない', async () => {
+    const wrong = '候補から選んでください'
+    search.mockReturnValue({ items: [], hasMore: false })
+    await openModal()
+    await userEvent.type(picker()!, 'さとう')
+    await press('招待のメールを送る')
+    expect(await screen.findByText(wrong)).toBeTruthy()
+    // 間違いが 2 つあれば、上の欄に移る
+    expect(document.activeElement).toBe(email())
+    await userEvent.type(email(), 'new@example.com')
+    await press('招待のメールを送る')
+    await waitFor(() => expect(document.activeElement).toBe(picker()))
+    expect(screen.getByText(wrong)).toBeTruthy()
+    expect(invite).not.toHaveBeenCalled()
+
+    // 文字を消すか、候補を選ぶと、文が消える
+    await userEvent.clear(picker()!)
+    await waitFor(() => expect(screen.queryByText(wrong)).toBeNull())
+    await userEvent.type(picker()!, 'み')
+    await press('招待のメールを送る')
+    expect(await screen.findByText(wrong)).toBeTruthy()
+    await pickGuardian()
+    await waitFor(() => expect(screen.queryByText(wrong)).toBeNull())
+  })
+
+  it.each([
+    ['空白だけにする', () => userEvent.type(picker()!, '{Backspace} '), 'CLUB_MEMBER'],
+    [
+      '保護者を選べないロールに変える',
+      () => userEvent.click(screen.getByRole('radio', { name: '事務局' })),
+      'OFFICE',
+    ],
+  ])('保護者の文字が残っていても、%sと、保護者なしで送れる', async (_name, change, role) => {
+    invite.mockReturnValue(invitation({ id: 8 }))
+    search.mockReturnValue({ items: [], hasMore: false })
+    await openModal()
+    await userEvent.type(email(), 'new@example.com')
+    await userEvent.type(picker()!, 'さ')
+    await change()
+    await press('招待のメールを送る')
+    await dialog('招待のメールを送りました')
+    expect(invite.mock.calls[0]![0]).toMatchObject({ role, guardianId: null })
+  })
+
   it('アドレスが空なら枠だけ、形が違えば理由を出し、送らない', async () => {
     await openModal()
     await press('招待のメールを送る')

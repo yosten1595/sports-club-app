@@ -39,6 +39,17 @@ const scopes = computed(() => [
 ])
 
 const form = useTemplateRef('form')
+
+// 保護者の欄に文字を入れたまま、候補を選んでいなければ送らない（選んだつもりで、結び付かないまま登録されるのを防ぐ）
+const picker = useTemplateRef('picker')
+const checkPicked = () =>
+  picker.value?.isUnpicked ? [{ name: 'guardianId', message: '候補から選んでください' }] : []
+// 候補を選ぶか、文字を消すか、欄が隠れたら、文を消す
+watch(
+  () => picker.value?.isUnpicked,
+  (isUnpicked) => !isUnpicked && form.value?.clear('guardianId'),
+)
+
 const sending = ref(false)
 const message = ref('')
 const messageLine = useTemplateRef('messageLine')
@@ -72,6 +83,7 @@ async function invite({ data }: FormSubmitEvent<z.output<typeof invitationSchema
       :id="formId"
       ref="form"
       :schema="invitationSchema"
+      :validate="checkPicked"
       :state="input"
       :validate-on="[]"
       :loading-auto="false"
@@ -122,7 +134,9 @@ async function invite({ data }: FormSubmitEvent<z.output<typeof invitationSchema
       </fieldset>
       <GuardianPicker
         v-if="canTakeGuardian"
+        ref="picker"
         v-model="guardian"
+        name="guardianId"
         label="保護者と結び付ける（任意）"
         help="生徒・クラブ会員の子どもを招待するときに選べます。あとから結び付けることもできます"
       />
