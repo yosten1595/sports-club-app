@@ -40,11 +40,11 @@ export const users = pgTable(
       sql`${t.nameKana} = ${t.familyNameKana} || ' ' || ${t.givenNameKana}`,
     ),
     readPolicy('users', sql`${isOffice} OR ${t.id} = ${activeUserId} OR ${t.id} IN ${childIds}`),
-    // 自分だけ。子どもは、自分の名前も変えられない（account.md 2 章）。変えられる列は、GRANT で絞る（drizzle/0014）
+    // 自分と自分の子だけ。子どもは、自分の名前も変えられない（account.md 2 章）。変えられる列は、GRANT で絞る（drizzle/0014）
     pgPolicy('users_update', {
       for: 'update',
       to: appUser,
-      using: sql`${t.id} = ${activeUserId} AND NOT ${isChild}`,
+      using: sql`(${t.id} = ${activeUserId} OR ${t.id} IN ${childIds}) AND NOT ${isChild}`,
     }),
     authPolicy('users', 'all'),
   ],

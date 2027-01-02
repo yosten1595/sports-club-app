@@ -28,13 +28,13 @@ interface Operation {
   url: string
   /** URL の後ろに付けるもの */
   query?: string
-  /** できる人と、そのときのステータス */
+  /** できる人と、そのときのステータス（ほかの人の子では、大人に返す 404） */
   allowed: readonly Person[]
   status: number
   /** できない人に返すステータス */
   denied?: number
   /** 1 回ごとに、対象のデータを新しく作る */
-  prepare?: () => Promise<number>
+  prepare?: (userId: number) => Promise<number>
   body?: () => unknown
 }
 
@@ -51,6 +51,15 @@ const newInvitation = async () => {
   return created!.id
 }
 
+/** ログイン ID だけの子（email を渡せば、メールアドレスのある子）を作り、その保護者と結び付ける */
+const newChild = async (guardianId: number, email: string | null = null) => {
+  const child = await createMember(database.db, { email, loginId: uniqueText() })
+  await database.db.insert(guardianStudents).values({ guardianId, studentId: child.id })
+  return child.id
+}
+const newChildOfOther = async () => newChild((await createMember(database.db)).id)
+
+const ADULTS = ['事務局', '指導者', '保護者', '会員'] as const
 const office = { allowed: ['事務局'], denied: 404 } as const
 const NAME = {
   familyName: '山田',
@@ -71,7 +80,7 @@ const OPERATIONS: Operation[] = [
     name: '自分の名前・ふりがなを変える',
     method: 'PATCH',
     url: '/api/me/profile',
-    allowed: ['事務局', '指導者', '保護者', '会員'],
+    allowed: ADULTS,
     status: 200,
     denied: 403,
     body: () => NAME,
@@ -84,6 +93,73 @@ const OPERATIONS: Operation[] = [
     status: 200,
     denied: 403,
     body: () => ({ phone: '09012345678', phonePublic: true }),
+  },
+  {
+    name: '自分の子の一覧を見る',
+    method: 'GET',
+    url: '/api/me/children',
+    allowed: ADULTS,
+    status: 200,
+    denied: 403,
+  },
+  {
+    name: '子どものアカウントを作る',
+    method: 'POST',
+    url: '/api/me/children',
+    allowed: ['保護者', '会員'],
+    status: 200,
+    denied: 403,
+    body: () => ({ ...NAME, loginId: uniqueText(), password: PASSWORD, departmentId: null }),
+  },
+  {
+    name: '自分の子の名前・ふりがなを変える',
+    method: 'PATCH',
+    url: '/api/me/children/:id',
+    allowed: ADULTS,
+    status: 200,
+    denied: 403,
+    prepare: (userId) => newChild(userId),
+    body: () => NAME,
+  },
+  {
+    name: 'ほかの人の子の名前・ふりがなを変える',
+    method: 'PATCH',
+    url: '/api/me/children/:id',
+    allowed: ADULTS,
+    status: 404,
+    denied: 403,
+    prepare: newChildOfOther,
+    body: () => NAME,
+  },
+  {
+    name: '自分の子のパスワードを設定し直す（ログイン ID だけの子）',
+    method: 'POST',
+    url: '/api/me/children/:id/password',
+    allowed: ADULTS,
+    status: 204,
+    denied: 403,
+    prepare: (userId) => newChild(userId),
+    body: () => ({ password: PASSWORD }),
+  },
+  {
+    name: '自分の子のパスワードを設定し直す（メールアドレスのある子）',
+    method: 'POST',
+    url: '/api/me/children/:id/password',
+    allowed: [],
+    status: 204,
+    denied: 403,
+    prepare: (userId) => newChild(userId, `${uniqueText()}@example.com`),
+    body: () => ({ password: PASSWORD }),
+  },
+  {
+    name: 'ほかの人の子のパスワードを設定し直す',
+    method: 'POST',
+    url: '/api/me/children/:id/password',
+    allowed: ADULTS,
+    status: 404,
+    denied: 403,
+    prepare: newChildOfOther,
+    body: () => ({ password: PASSWORD }),
   },
   {
     name: '招待の一覧を見る',
@@ -134,6 +210,7 @@ const OPERATIONS: Operation[] = [
 ]
 
 const cookies = {} as Record<Person, string>
+const ids = {} as Record<Person, number>
 
 beforeAll(async () => {
   const department = await createDepartment(database.db)
@@ -147,6 +224,7 @@ beforeAll(async () => {
         .insert(guardianStudents)
         .values({ guardianId: parent.id, studentId: user.id })
     }
+    ids[person] = user.id
     cookies[person] = (await api.login(user.email!, PASSWORD)).cookie
   }
 })
@@ -154,7 +232,7 @@ beforeAll(async () => {
 describe.each(OPERATIONS)('$name', (operation) => {
   it.each(PEOPLE)('%s', async (person) => {
     const { method, url, query = '', allowed, status, denied, prepare, body } = operation
-    const path = url.replace(':id', String(await prepare?.())) + query
+    const path = url.replace(':id', String(await prepare?.(ids[person]))) + query
     const response = await api.request(method, path, { cookie: cookies[person], body: body?.() })
     expect(response.status).toBe(allowed.includes(person) ? status : denied)
   })

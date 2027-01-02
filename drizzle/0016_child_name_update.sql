@@ -1,0 +1,1 @@
+ALTER POLICY "users_update" ON "users" TO app_user USING (("users"."id" = (SELECT app.active_user_id()) OR "users"."id" IN (SELECT app.child_ids())) AND NOT (SELECT app.is_child()));
