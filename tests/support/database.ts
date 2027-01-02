@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto'
+import { sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/node-postgres'
 import pg from 'pg'
-import { afterAll, beforeAll, inject } from 'vitest'
+import { afterAll, beforeAll, expect, inject, vi } from 'vitest'
 import * as schema from '../../server/db/schema/index.ts'
 import { APP_PASSWORDS, TEMPLATE_DATABASE } from './postgres.ts'
 
@@ -66,3 +67,13 @@ export function useTestDatabase() {
     },
   }
 }
+
+/** ログイン用のユーザー（app_auth）の処理が count 個、ほかの処理のロックを待っている状態になるまで待つ */
+export const waitForBlocked = (db: TestDatabase, count: number) =>
+  vi.waitFor(async () => {
+    const { rows } = await db.execute(
+      sql`SELECT FROM pg_stat_activity
+          WHERE datname = current_database() AND usename = 'app_auth' AND wait_event_type = 'Lock'`,
+    )
+    expect(rows).toHaveLength(count)
+  }, 4000)

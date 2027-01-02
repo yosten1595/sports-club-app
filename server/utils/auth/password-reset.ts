@@ -70,6 +70,12 @@ export async function findResetTarget(token: string) {
   return user && { email: user.email }
 }
 
+/** パスワードを変えて、その人のログインをすべての端末で切る。必ずトランザクションの中で使う */
+export async function changePassword(tx: UserTransaction, userId: number, passwordHash: string) {
+  await tx.update(accounts).set({ password: passwordHash }).where(eq(accounts.userId, userId))
+  await tx.delete(sessions).where(eq(sessions.userId, userId))
+}
+
 /**
  * 新しいパスワードにして、その人のリンクとログインをすべて使えなくする。使えないリンクなら false。
  * 1 つのトランザクションで行うので、「パスワードは変わったが、前のログインが残った」とはならない。
@@ -87,8 +93,7 @@ export async function resetPassword({ token, password }: PasswordReset): Promise
     if (!used.length) return false
 
     await tx.delete(verifications).where(eq(verifications.value, String(user.id)))
-    await tx.update(accounts).set({ password: passwordHash }).where(eq(accounts.userId, user.id))
-    await tx.delete(sessions).where(eq(sessions.userId, user.id))
+    await changePassword(tx, user.id, passwordHash)
     return true
   })
 }

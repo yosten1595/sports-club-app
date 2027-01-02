@@ -14,7 +14,7 @@ import {
 import { hashToken } from '../../../server/utils/invitation-link.ts'
 import type { Role } from '../../../shared/roles.ts'
 import { useTestApi } from '../../support/api.ts'
-import { useTestDatabase } from '../../support/database.ts'
+import { useTestDatabase, waitForBlocked } from '../../support/database.ts'
 import { createDepartment, createMember, PASSWORD, uniqueText } from '../../support/factories.ts'
 
 const database = useTestDatabase()
@@ -81,16 +81,6 @@ const logsOf = (userId: number) =>
     .orderBy(roleChangeLogs.id)
 const parentsOf = (studentId: number) =>
   database.db.select().from(guardianStudents).where(eq(guardianStudents.studentId, studentId))
-
-/** 登録の処理が count 個、ほかの処理のロックを待っている状態になるまで待つ */
-const waitForBlocked = (count: number) =>
-  vi.waitFor(async () => {
-    const { rows } = await database.db.execute(
-      sql`SELECT FROM pg_stat_activity
-          WHERE datname = current_database() AND usename = 'app_auth' AND wait_event_type = 'Lock'`,
-    )
-    expect(rows).toHaveLength(count)
-  }, 4000)
 
 describe('登録', () => {
   it.each<Role>(['CLUB_MEMBER', 'OFFICE', 'COACH', 'GUARDIAN', 'STUDENT'])(
@@ -182,7 +172,7 @@ describe('登録', () => {
     await database.db.transaction(async (tx) => {
       await tx.select().from(invitations).where(eq(invitations.id, id)).for('update')
       accepting = [accept(token), accept(token)]
-      await waitForBlocked(2)
+      await waitForBlocked(database.db, 2)
     })
     const results = await Promise.all(accepting)
     // DB の一意制約（409）ではなく、行のロックで 2 つ目を断る
@@ -323,7 +313,7 @@ describe('保護者を選んだ招待', () => {
     await database.db.transaction(async (tx) => {
       await tx.update(users).set({ deletedAt: new Date() }).where(eq(users.id, guardian.id))
       accepting = accept(token)
-      await waitForBlocked(1)
+      await waitForBlocked(database.db, 1)
     })
     expect((await accepting!).status).toBe(200)
     const [child] = await usersOf(email)
