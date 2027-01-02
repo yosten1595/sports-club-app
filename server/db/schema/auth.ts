@@ -24,8 +24,7 @@ export const accounts = pgTable(
   (t) => [
     unique('accounts_provider_account_unique').on(t.providerId, t.accountId),
     unique('accounts_user_unique').on(t.userId),
-    // 書く権限は、パスワードを作る・変える機能の PR で足す
-    authPolicy('accounts', 'select'),
+    authPolicy('accounts', 'all'),
   ],
 )
 

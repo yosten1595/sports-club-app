@@ -7,6 +7,7 @@ import {
   guardianStudents,
   invitations,
   memberships,
+  roleChangeLogs,
   users,
 } from '../../../server/db/schema/index.ts'
 import type { Role } from '../../../shared/roles.ts'
@@ -245,5 +246,24 @@ describe('invitations', () => {
       'invitations_guardian_check',
       insert({ role: 'COACH', departmentId, guardianId }),
     )
+  })
+})
+
+describe('role_change_logs', () => {
+  it('操作の種類と、ロール・保護者の有無が合うときだけ保存できる', async () => {
+    const { id: targetUserId } = await createUser(database.db)
+    const { id: relatedUserId } = await createUser(database.db)
+    const role = 'COACH' as const
+    const shapes = [{}, { role }, { relatedUserId }, { role, relatedUserId }]
+    // 上の 4 つのうち、保存できるものの番号
+    const allowed = { GRANT: 1, REVOKE: 1, LINK: 2, UNLINK: 2, PASSWORD_RESET: 0, UNKNOWN: -1 }
+    for (const [name, index] of Object.entries(allowed)) {
+      const action = name as 'GRANT'
+      for (const [i, shape] of shapes.entries()) {
+        const insert = database.db.insert(roleChangeLogs).values({ targetUserId, action, ...shape })
+        if (i === index) await insert
+        else await expectRejectedBy('role_change_logs_shape_check', insert)
+      }
+    }
   })
 })

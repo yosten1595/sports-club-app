@@ -28,10 +28,10 @@ export const readPolicy = (table: string, using: SQL) =>
   pgPolicy(`${table}_select`, { for: 'select', to: appUser, using })
 
 /** ログイン用のユーザーが、すべての行を使えるようにする。使える操作は、GRANT（drizzle/ の SQL）と合わせる */
-export const authPolicy = (table: string, operation: 'select' | 'all') =>
+export const authPolicy = (table: string, operation: 'select' | 'insert' | 'all') =>
   pgPolicy(`${table}_auth`, {
     for: operation,
     to: authUser,
-    using: sql`true`,
-    ...(operation === 'all' && { withCheck: sql`true` }),
+    ...(operation !== 'insert' && { using: sql`true` }),
+    ...(operation !== 'select' && { withCheck: sql`true` }),
   })
