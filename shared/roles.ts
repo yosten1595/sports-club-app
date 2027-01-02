@@ -16,3 +16,9 @@ export const ROLE_NAMES: Record<Role, string> = {
   GUARDIAN: '保護者',
   STUDENT: '生徒',
 }
+
+/** 招待の内容の言い方：「サッカー部門の保護者」「クラブ会員（部門なし）」「事務局」 */
+export const invitationLabel = (role: Role, departmentName: string | null) => {
+  if (departmentName) return `${departmentName}の${ROLE_NAMES[role]}`
+  return role === 'OFFICE' ? ROLE_NAMES.OFFICE : `${ROLE_NAMES[role]}（部門なし）`
+}

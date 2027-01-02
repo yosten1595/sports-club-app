@@ -13,12 +13,17 @@
 
   /** フォームの下のエラーを出す（data-for の名前ごと）。エラーがあれば true */
   function showErrors(f, fields) {
+    // 名前の 4 つの欄は、枠を赤くし、文は下に 1 つずつ出す。空の欄（文が ''）は、枠だけにする
+    const names = ['family_name', 'given_name', 'family_name_kana', 'given_name_kana']
+    for (const x of names) f[x]?.setAttribute('aria-invalid', String(x in fields))
+    const text = [...new Set(names.map((x) => fields[x]).filter(Boolean))].join('\n')
+    if (text) fields = { ...fields, person_name: text }
     f.querySelectorAll('.field-error').forEach((x) => (x.textContent = fields[x.dataset.for] || ''))
     return Object.keys(fields).length > 0
   }
   const err = (name) => `<span class="field-error" data-for="${name}"></span>`
   const NAME_NOTE =
-    '<div class="muted small">本名のフルネームを入れてください（ニックネームは使えません）。漢字の名前は漢字で、漢字のない名前はひらがな・カタカナで入れます</div>'
+    '<div class="muted small">本名のフルネームを入れてください（ニックネームは使えません）。漢字の名前は漢字で、漢字のない名前はひらがな・カタカナで入れます。ふりがなはひらがなでお願いします</div>'
   /** 姓・名・せい・めいの入力欄 */
   const nameFields = (p) => `
     <div class="name-grid">
@@ -27,7 +32,7 @@
       <label class="field">せい<input name="family_name_kana" maxlength="20" value="${esc(p ? p.family_name_kana : '')}"></label>
       <label class="field">めい<input name="given_name_kana" maxlength="20" value="${esc(p ? p.given_name_kana : '')}"></label>
     </div>
-    ${err('family_name')}${err('given_name')}${err('kana')}
+    ${err('person_name')}
     ${NAME_NOTE}`
   const nameValues = (f) => ({
     family_name: f.family_name.value,
