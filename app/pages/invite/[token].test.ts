@@ -103,14 +103,14 @@ describe('使える招待', () => {
     ])
     // 次の画面に移るまで押せない。「ようこそ」は、読み込み直したあとに出す
     expect(button('登録する').disabled).toBe(true)
-    expect(takeRegisteredMark()).toBe(true)
+    expect(takeNotice()).toBe('REGISTERED')
   })
 
   it('登録はできたがログインできなかったら、ログイン画面を開く', async () => {
     accept.mockReturnValue({ loggedIn: false })
     await fill()
     await waitFor(() => expect(move).toHaveBeenCalledWith('/login'))
-    expect(takeRegisteredMark()).toBe(false)
+    expect(takeNotice()).toBeNull()
   })
 
   it('入力の間違いは、理由を出して送らず、いちばん上の間違いに移る', async () => {

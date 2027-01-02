@@ -76,7 +76,7 @@ async function register({ data }: FormSubmitEvent<RegistrationForm>) {
       method: 'POST',
       body: { token, ...input },
     })
-    if (loggedIn) markRegistered()
+    if (loggedIn) markNotice('REGISTERED')
     // 画面を読み込み直して、ログインした人の画面をサーバーで描く。移るまで、ボタンは押せないままにする
     await navigateTo(loggedIn ? '/' : '/login', { external: true, replace: true })
   } catch (error) {

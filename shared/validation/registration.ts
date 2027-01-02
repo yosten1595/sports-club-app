@@ -9,15 +9,21 @@ export const linkSchema = z.object({ token: z.string('リンクが正しくあ�
 export const registrationSchema = linkSchema.extend({ ...nameFields, password: newPasswordSchema })
 export type Registration = z.infer<typeof registrationSchema>
 
-/** 登録の画面の入力。パスワード（確認）は、画面だけで確かめる（account.md 5.1） */
+/** パスワード（確認）が同じかを確かめる、refine の引数。画面だけで確かめる（account.md 5.1） */
+export const confirmedPassword = [
+  ({ password, confirm }: { password: string; confirm: string }) => password === confirm,
+  {
+    path: ['confirm'],
+    message: 'パスワードが一致しません',
+    // ほかの欄が間違っていても、一緒に知らせる。パスワードの形が間違っているときは、そちらだけを知らせる
+    when: ({ value }: { value: unknown }) =>
+      newPasswordSchema.safeParse((value as { password?: unknown }).password).success,
+  },
+] satisfies [unknown, unknown]
+
+/** 登録の画面の入力 */
 export const registrationFormSchema = registrationSchema
   .omit({ token: true })
   .extend({ ...nameInputFields, confirm: z.string() })
-  .refine(({ password, confirm }) => password === confirm, {
-    path: ['confirm'],
-    message: 'パスワードが一致しません',
-    // 名前が間違っていても、一緒に知らせる。パスワードの形が間違っているときは、そちらだけを知らせる
-    when: ({ value }) =>
-      newPasswordSchema.safeParse((value as { password?: unknown }).password).success,
-  })
+  .refine(...confirmedPassword)
 export type RegistrationForm = z.infer<typeof registrationFormSchema>
