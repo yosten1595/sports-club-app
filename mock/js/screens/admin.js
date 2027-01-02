@@ -67,11 +67,14 @@
       ${F.err('picked')}
       ${note ? `<span class="muted small">${note}</span>` : ''}
     </div>`
+  const clearPickError = (box) =>
+    (box.querySelector('.field-error[data-for="picked"]').textContent = '')
   document.addEventListener('input', (e) => {
     if (!e.target.matches('[data-live="pick"]')) return
     const box = e.target.closest('.picker')
     const exclude = box.dataset.exclude ? box.dataset.exclude.split(',').map(Number) : []
     const q = e.target.value
+    if (!q.trim()) clearPickError(box)
     const list = S.pickCandidates(q, box.dataset.kind, exclude)
     box.querySelector('.pick-list').innerHTML = !q.trim()
       ? ''
@@ -87,6 +90,7 @@
   App.action('pick-choose', (el) => {
     const box = el.closest('.picker')
     const p = S.user(Number(el.dataset.id))
+    clearPickError(box)
     box.querySelector('[name="picked"]').value = String(p.id)
     box.querySelector('[data-live="pick"]').value = ''
     box.querySelector('.pick-list').innerHTML = ''
@@ -882,6 +886,7 @@
       department_id: f.department_id.value,
       role: r ? r.value : '',
       guardian_id: g ? g.id : null,
+      guardian_unpicked: takes && !g && f.querySelector('[data-live="pick"]').value.trim() !== '',
     })
     F.showErrors(f, res.fields || {})
     const top = f.querySelector('.form-error')

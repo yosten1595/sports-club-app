@@ -49,6 +49,8 @@ const iconLink =
           <h1 class="flex-1 truncate text-lg font-bold" :class="hasBack ? 'ml-1' : 'ml-3'">
             {{ title }}
           </h1>
+          <!-- その画面だけのボタン。使う画面は layout: false にして、<NuxtLayout> を自分で書く -->
+          <slot name="actions" />
           <template v-if="viewer">
             <NuxtLink to="/notifications" aria-label="通知" :class="iconLink">
               <UIcon name="i-lucide-bell" class="size-[1.5625rem]" />

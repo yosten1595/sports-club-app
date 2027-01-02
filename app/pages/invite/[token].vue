@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { FormErrorEvent, FormSubmitEvent } from '@nuxt/ui'
+import type { FormSubmitEvent } from '@nuxt/ui'
 import { invitationLabel } from '#shared/roles'
 import { nameErrorMessages } from '#shared/validation/name'
 import { registrationFormSchema, type RegistrationForm } from '#shared/validation/registration'
@@ -65,12 +65,6 @@ const nameErrors = computed(() => nameErrorMessages(form.value?.errors ?? []))
 /** 名前の欄は、離れたときにも確かめる。続きを入れる前に気づけるように */
 const checkName = (name: (typeof nameFields)[number]['name']) =>
   form.value?.validate({ name, silent: true })
-
-/** 間違いのある、いちばん上の欄に移る。スマートフォンでは、画面の外にあって気づけないことがあるため */
-function focusFirstError({ errors }: FormErrorEvent) {
-  const id = errors[0]?.id
-  if (id) document.getElementById(id)?.focus()
-}
 
 async function register({ data }: FormSubmitEvent<RegistrationForm>) {
   if (sending.value) return
