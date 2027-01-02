@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest'
-import { invitations, guardianStudents } from '../../../server/db/schema/index.ts'
+import { clubSettings, guardianStudents, invitations } from '../../../server/db/schema/index.ts'
 import type { Role } from '../../../shared/roles.ts'
 import { apiRoutes, useTestApi } from '../../support/api.ts'
 import { useTestDatabase } from '../../support/database.ts'
@@ -57,8 +57,12 @@ const newChild = async (guardianId: number, email: string | null = null) => {
   await database.db.insert(guardianStudents).values({ guardianId, studentId: child.id })
   return child.id
 }
+/** だれも使っていない部門 */
+const newDepartment = async () =>
+  (await createDepartment(database.db, { updatedAt: new Date(UPDATED_AT) })).id
 const newChildOfOther = async () => newChild((await createMember(database.db)).id)
 
+const UPDATED_AT = '2027-01-01T00:00:00.000Z'
 const ADULTS = ['事務局', '指導者', '保護者', '会員'] as const
 const office = { allowed: ['事務局'], denied: 404 } as const
 const NAME = {
@@ -200,6 +204,50 @@ const OPERATIONS: Operation[] = [
     status: 200,
   },
   {
+    name: '部門を追加する',
+    method: 'POST',
+    url: '/api/departments',
+    ...office,
+    status: 200,
+    body: () => ({ name: uniqueText(), representativePhone: null }),
+  },
+  {
+    name: '部門の名前と代表番号を変える',
+    method: 'PATCH',
+    url: '/api/departments/:id',
+    ...office,
+    status: 200,
+    prepare: newDepartment,
+    body: () => ({ name: uniqueText(), representativePhone: null, updatedAt: UPDATED_AT }),
+  },
+  {
+    name: '部門を削除する',
+    method: 'DELETE',
+    url: '/api/departments/:id',
+    ...office,
+    status: 204,
+    prepare: newDepartment,
+  },
+  {
+    name: 'クラブの代表番号と会員の人数を見る',
+    method: 'GET',
+    url: '/api/club-settings',
+    ...office,
+    status: 200,
+  },
+  {
+    name: 'クラブの代表番号を変える',
+    method: 'PATCH',
+    url: '/api/club-settings',
+    ...office,
+    status: 200,
+    prepare: async () => {
+      await database.db.update(clubSettings).set({ updatedAt: new Date(UPDATED_AT) })
+      return 0
+    },
+    body: () => ({ representativePhone: null, updatedAt: UPDATED_AT }),
+  },
+  {
     name: '保護者の候補を探す',
     method: 'GET',
     url: '/api/users/guardian-candidates',
@@ -213,6 +261,7 @@ const cookies = {} as Record<Person, string>
 const ids = {} as Record<Person, number>
 
 beforeAll(async () => {
+  await database.db.insert(clubSettings).values({ name: 'みらいスポーツクラブ' })
   const department = await createDepartment(database.db)
   const parent = await createMember(database.db)
   for (const person of PEOPLE) {

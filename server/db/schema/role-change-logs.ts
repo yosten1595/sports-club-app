@@ -1,14 +1,14 @@
 import { sql } from 'drizzle-orm'
 import { check, index, pgTable, varchar } from 'drizzle-orm/pg-core'
 import { ROLES } from '../../../shared/roles.ts'
-import { authPolicy } from './access.ts'
+import { authPolicy, isOffice, readPolicy } from './access.ts'
 import { createdAt, primaryId, refId } from './columns.ts'
 import { departments } from './organization.ts'
 import { users } from './users.ts'
 
 /**
  * 権限変更の記録（organization.md 5.6）。**追加だけ**で、変えることも消すことも、DB が断る（drizzle/0011）。
- * 事務局が読む・書くためのポリシーは、記録の画面（SCR-55）・所属の付け外しの PR で足す。
+ * 読めるのは事務局だけ。事務局が書くためのポリシーは、所属の付け外しの PR で足す。
  */
 export const roleChangeLogs = pgTable(
   'role_change_logs',
@@ -37,6 +37,7 @@ export const roleChangeLogs = pgTable(
       'role_change_logs_shape_check',
       sql`(${t.action} IN ('GRANT', 'REVOKE') AND ${t.role} IS NOT NULL AND ${t.relatedUserId} IS NULL) OR (${t.action} IN ('LINK', 'UNLINK') AND ${t.role} IS NULL AND ${t.relatedUserId} IS NOT NULL) OR (${t.action} = 'PASSWORD_RESET' AND ${t.role} IS NULL AND ${t.relatedUserId} IS NULL)`,
     ),
+    readPolicy('role_change_logs', isOffice),
     authPolicy('role_change_logs', 'insert'),
   ],
 )
