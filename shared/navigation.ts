@@ -43,6 +43,10 @@ const isPlainMember = ({ roles }: Viewer) => roles.every((role) => role === 'CLU
 export const canCreateChild = (viewer: Viewer) =>
   !viewer.isChild && (viewer.roles.includes('GUARDIAN') || isPlainMember(viewer))
 
+/** 子どものアカウントの画面を出すか。作れる人と、結び付いた子がいる人（画面設計書 SCR-41） */
+export const canSeeChildren = (viewer: Viewer) =>
+  !viewer.isChild && (canCreateChild(viewer) || viewer.hasChildren)
+
 /** アプリを開いたとき・ログインしたときの画面。事務局は「全体の状況」（dashboard.md 5.7） */
 export const homePath = (viewer: Viewer) => (isOffice(viewer) ? '/admin' : '/')
 
@@ -80,7 +84,7 @@ const ADMIN_ITEMS = [
  * 見た目を決めるだけで、権限は守らない。見てよいかは、必ずサーバーと DB で確かめる（技術構成書 5.1）。
  */
 export function menuFor(viewer: Viewer): Menu {
-  const { roles, isChild, hasChildren } = viewer
+  const { roles, isChild } = viewer
   // 子どもは操作が少ないので、タブだけにする。設定はヘッダーの歯車から開く
   if (isChild) return { tabs: [HOME, CALENDAR, ANNOUNCEMENTS, CONTACTS], more: [] }
 
@@ -93,7 +97,7 @@ export function menuFor(viewer: Viewer): Menu {
     CONTACTS,
     ...(isCoach ? [ROSTER] : []),
     ...(isCoach && !office ? [PLACES] : []), // 事務局は「管理」の中にある
-    ...(canCreateChild(viewer) || hasChildren ? [CHILDREN] : []),
+    ...(canSeeChildren(viewer) ? [CHILDREN] : []),
     SETTINGS,
   ]
 

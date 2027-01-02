@@ -4,6 +4,8 @@ import type { Viewer } from '#shared/navigation'
 const VIEWERS = {
   未ログイン: null,
   事務局: { roles: ['CLUB_MEMBER', 'OFFICE'], isChild: false, hasChildren: false },
+  子のいる事務局: { roles: ['CLUB_MEMBER', 'OFFICE'], isChild: false, hasChildren: true },
+  会員: { roles: ['CLUB_MEMBER'], isChild: false, hasChildren: false },
   保護者: { roles: ['CLUB_MEMBER', 'GUARDIAN'], isChild: false, hasChildren: true },
   生徒: { roles: ['CLUB_MEMBER', 'STUDENT'], isChild: true, hasChildren: false },
 } satisfies Record<string, Viewer | null>
@@ -54,6 +56,12 @@ describe('画面を開く前の確かめ', () => {
     ['保護者', '/more', '/more'],
     ['生徒', '/more', 404],
     ['生徒', '/settings', '/settings'],
+    // 子どものアカウントは、作れる人と、子のいる人だけ
+    ['会員', '/settings/children', '/settings/children'],
+    ['保護者', '/settings/children', '/settings/children'],
+    ['子のいる事務局', '/settings/children', '/settings/children'],
+    ['事務局', '/settings/children', 404],
+    ['生徒', '/settings/children', 404],
   ]
 
   it.each(cases)('%sが %s を開くと %s', async (person, path, expected) => {

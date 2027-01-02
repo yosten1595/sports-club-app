@@ -7,6 +7,8 @@ const toaster = {
   progress: false,
   ui: { viewport: 'bottom-[calc(var(--tabs-height)+4.375rem)] lg:bottom-20' },
 } as const
+
+const isChildGuideOpen = useChildGuide()
 </script>
 
 <template>
@@ -14,5 +16,18 @@ const toaster = {
     <NuxtLayout>
       <NuxtPage />
     </NuxtLayout>
+    <ConfirmDialog
+      v-if="isChildGuideOpen"
+      title="お子さんのアカウントを作りますか？"
+      confirm-label="作る"
+      cancel-label="あとで"
+      :action="() => navigateTo('/settings/children')"
+      @close="isChildGuideOpen = false"
+    >
+      <p>
+        メールアドレスのないお子さんは、ここで作るログイン ID
+        とパスワードでログインします。あとから「子どものアカウント」でも作れます。
+      </p>
+    </ConfirmDialog>
   </UApp>
 </template>

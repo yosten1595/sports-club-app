@@ -42,10 +42,14 @@ test('招待のリンクから登録すると、ログインしてホームが�
 
   await register(page)
   await expect(page).toHaveURL('/')
-  await expect(heading(page, 'ホーム')).toBeVisible()
   await expect(
     page.getByText('登録しました。鈴木 一郎さん、ようこそ', { exact: true }).first(),
   ).toBeVisible()
+  // 保護者には、子どものアカウントの案内を出す
+  await expect(page.getByText('お子さんのアカウントを作りますか？')).toBeVisible()
+  await page.getByRole('button', { name: '作る', exact: true }).click()
+  await expect(heading(page, '子どものアカウント')).toBeVisible()
+  await expect(page.getByText('まだ子どものアカウントはありません')).toBeVisible()
 
   // 使い終わったリンクでは、もう登録できない
   await context.clearCookies()
