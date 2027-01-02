@@ -349,6 +349,7 @@ E2E テスト（Playwright）は時間がかかるので、主な流れだけを
 | file-type | 22.4.0 | |
 | @aws-sdk/client-s3・@aws-sdk/s3-request-presigner | 3.1193.0 | 期限付きの URL を作るのに s3-request-presigner を使う |
 | web-push | 4.0.0 | |
+| libphonenumber-js | 1.13.19 | 電話番号を市外局番に合わせて区切る（`0466-12-3456`）。Google の番号の一覧を、JavaScript で使えるようにしたもの。サーバーだけで使うので、画面は重くならない |
 | nodemailer | 11.4.1 | メールを SMTP で送る。手元は Mailpit。Resend・Amazon SES のどちらも SMTP で使えるので、本番のサービスが決まっても設定だけで替えられる。型は中に入っている |
 | resend | 6.49.0 | メールの送信を Resend にして、SMTP では足りない機能が要るとき（10 章で決める） |
 

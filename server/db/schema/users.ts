@@ -1,6 +1,14 @@
 import { sql } from 'drizzle-orm'
-import { boolean, check, pgTable, varchar } from 'drizzle-orm/pg-core'
-import { activeUserId, authPolicy, childIds, isOffice, readPolicy } from './access.ts'
+import { boolean, check, pgPolicy, pgTable, varchar } from 'drizzle-orm/pg-core'
+import {
+  activeUserId,
+  appUser,
+  authPolicy,
+  childIds,
+  isChild,
+  isOffice,
+  readPolicy,
+} from './access.ts'
 import { createdAt, primaryId, timestamptz, updatedAt } from './columns.ts'
 
 /** 利用者。Better Auth の user にあたる（ER 図 2.1.1） */
@@ -32,6 +40,12 @@ export const users = pgTable(
       sql`${t.nameKana} = ${t.familyNameKana} || ' ' || ${t.givenNameKana}`,
     ),
     readPolicy('users', sql`${isOffice} OR ${t.id} = ${activeUserId} OR ${t.id} IN ${childIds}`),
+    // 自分だけ。子どもは、自分の名前も変えられない（account.md 2 章）。変えられる列は、GRANT で絞る（drizzle/0014）
+    pgPolicy('users_update', {
+      for: 'update',
+      to: appUser,
+      using: sql`${t.id} = ${activeUserId} AND NOT ${isChild}`,
+    }),
     authPolicy('users', 'all'),
   ],
 )

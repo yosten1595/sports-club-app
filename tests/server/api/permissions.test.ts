@@ -52,8 +52,39 @@ const newInvitation = async () => {
 }
 
 const office = { allowed: ['事務局'], denied: 404 } as const
+const NAME = {
+  familyName: '山田',
+  givenName: '花子',
+  familyNameKana: 'やまだ',
+  givenNameKana: 'はなこ',
+}
 const OPERATIONS: Operation[] = [
   { name: '自分の情報を見る', method: 'GET', url: '/api/me', allowed: PEOPLE, status: 200 },
+  {
+    name: '設定の画面に出す、自分の情報を見る',
+    method: 'GET',
+    url: '/api/me/profile',
+    allowed: PEOPLE,
+    status: 200,
+  },
+  {
+    name: '自分の名前・ふりがなを変える',
+    method: 'PATCH',
+    url: '/api/me/profile',
+    allowed: ['事務局', '指導者', '保護者', '会員'],
+    status: 200,
+    denied: 403,
+    body: () => NAME,
+  },
+  {
+    name: '自分の携帯番号を登録する・連絡先に載せる',
+    method: 'PATCH',
+    url: '/api/me/profile',
+    allowed: ['事務局', '指導者'],
+    status: 200,
+    denied: 403,
+    body: () => ({ phone: '09012345678', phonePublic: true }),
+  },
   {
     name: '招待の一覧を見る',
     method: 'GET',
@@ -130,7 +161,7 @@ describe.each(OPERATIONS)('$name', (operation) => {
 })
 
 it('ログインが必要な API は、すべて権限表にある', () => {
-  const listed = OPERATIONS.map(({ method, url }) => `${method} ${url}`)
+  const listed = [...new Set(OPERATIONS.map(({ method, url }) => `${method} ${url}`))]
   const all = apiRoutes
     .filter(({ method, url }) => method && !url.startsWith('/api/auth/'))
     .map(({ method, url }) => `${method} ${url}`)

@@ -1,0 +1,1 @@
+CREATE POLICY "users_update" ON "users" AS PERMISSIVE FOR UPDATE TO "app_user" USING ("users"."id" = (SELECT app.active_user_id()) AND NOT (SELECT app.is_child()));
