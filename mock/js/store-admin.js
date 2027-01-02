@@ -588,6 +588,8 @@
     const guardian = f.guardian_id ? S.user(Number(f.guardian_id)) : null
     if (guardian && (!inviteTakesGuardian(f.role) || !canBeGuardian(guardian)))
       fields.guardian = 'この招待には保護者を結び付けられません'
+    // 文字を入れたまま候補を選んでいない（選んだつもりで、結び付かないまま登録されるのを防ぐ）
+    if (f.guardian_unpicked) fields.picked = '候補から選んでください'
     if (Object.keys(fields).length) return { error: 'VALIDATION_ERROR', fields }
     if (d && d.closed_at) return { error: 'DEPARTMENT_CLOSED' }
     const same = db().users.find((x) => x.email && x.email.toLowerCase() === email)
