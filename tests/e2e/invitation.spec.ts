@@ -7,7 +7,8 @@ const row = (page: Page, email: string) => page.getByRole('listitem').filter({ h
 // E2E にはメールのサーバーがないので、「メールを送れなかった」招待になる。届いたリンクからの登録は registration.spec.ts
 test('事務局が招待し、再送して、取り消せる', async ({ page, db, logInAs }) => {
   const department = await createDepartment(db)
-  const guardian = await createMember(db, { name: `保護 ${uniqueText()}` }, [
+  const givenName = uniqueText()
+  const guardian = await createMember(db, { givenName, name: `山田 ${givenName}` }, [
     ['GUARDIAN', department.id],
   ])
   await logInAs(await createMember(db, {}, [['OFFICE']]))
