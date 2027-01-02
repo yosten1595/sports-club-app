@@ -26,6 +26,8 @@ interface Operation {
   method: string
   /** server/api/ の URL。:id には prepare が返した ID が入る */
   url: string
+  /** URL の後ろに付けるもの */
+  query?: string
   /** できる人と、そのときのステータス */
   allowed: readonly Person[]
   status: number
@@ -83,6 +85,21 @@ const OPERATIONS: Operation[] = [
     status: 204,
     prepare: newInvitation,
   },
+  {
+    name: '部門の一覧を見る',
+    method: 'GET',
+    url: '/api/departments',
+    ...office,
+    status: 200,
+  },
+  {
+    name: '保護者の候補を探す',
+    method: 'GET',
+    url: '/api/users/guardian-candidates',
+    query: `?q=${encodeURIComponent('山田')}`,
+    ...office,
+    status: 200,
+  },
 ]
 
 const cookies = {} as Record<Person, string>
@@ -105,8 +122,8 @@ beforeAll(async () => {
 
 describe.each(OPERATIONS)('$name', (operation) => {
   it.each(PEOPLE)('%s', async (person) => {
-    const { method, url, allowed, status, denied, prepare, body } = operation
-    const path = url.replace(':id', String(await prepare?.()))
+    const { method, url, query = '', allowed, status, denied, prepare, body } = operation
+    const path = url.replace(':id', String(await prepare?.())) + query
     const response = await api.request(method, path, { cookie: cookies[person], body: body?.() })
     expect(response.status).toBe(allowed.includes(person) ? status : denied)
   })
