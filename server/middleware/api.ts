@@ -8,6 +8,8 @@ import { requireUserId } from '../utils/require-user.ts'
 /** ログインしなくても使える API。**ここに書いていないものは、すべてログインが必要**（API の共通の決まり 2 章） */
 export const PUBLIC_APIS: ReadonlySet<string> = new Set([
   'GET /api/auth/club',
+  'POST /api/auth/invitations/accept',
+  'POST /api/auth/invitations/verify',
   'POST /api/auth/login',
   'POST /api/auth/logout',
 ])

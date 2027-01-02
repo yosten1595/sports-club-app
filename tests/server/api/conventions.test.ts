@@ -17,6 +17,8 @@ describe('ログインの確かめ', () => {
   it('ログインしなくても使える API は、決めたものだけ', () => {
     expect([...PUBLIC_APIS].sort()).toEqual([
       'GET /api/auth/club',
+      'POST /api/auth/invitations/accept',
+      'POST /api/auth/invitations/verify',
       'POST /api/auth/login',
       'POST /api/auth/logout',
     ])
