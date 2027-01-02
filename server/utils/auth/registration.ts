@@ -1,21 +1,13 @@
 import { hashPassword } from 'better-auth/crypto'
 import { and, eq } from 'drizzle-orm'
-import type { Role } from '../../../shared/roles.ts'
 import type { Registration } from '../../../shared/validation/registration.ts'
 import type { UserTransaction } from '../../db/client.ts'
-import {
-  accounts,
-  departments,
-  guardianStudents,
-  invitations,
-  memberships,
-  roleChangeLogs,
-  users,
-} from '../../db/schema/index.ts'
+import { departments, invitations } from '../../db/schema/index.ts'
 import { apiError, isRejectedBy } from '../api-error.ts'
-import { canBeGuardian } from '../guardian.ts'
+import { withFullName } from '../full-name.ts'
 import { hashToken } from '../invitation-link.ts'
 import { hasStatus } from '../invitations.ts'
+import { createUser, lockGuardian } from './create-user.ts'
 import { authDb } from './database.ts'
 
 /** 使えない理由は分けない（account.md 11 章） */
@@ -67,49 +59,16 @@ export async function register({ token, password, ...names }: Registration) {
       refuseClosed(invitation)
       const { id, email, role, departmentId, guardianId, invitedBy: actorId } = invitation
 
-      const [user] = await tx
-        .insert(users)
-        .values({
-          ...names,
-          name: `${names.familyName} ${names.givenName}`,
-          nameKana: `${names.familyNameKana} ${names.givenNameKana}`,
-          email,
-          // リンクが届いたことが、本人の確認になる（account.md 5.2）
-          emailVerified: true,
-        })
-        .returning({ id: users.id })
-      const userId = user!.id
-      await tx.insert(accounts).values({
-        userId,
-        providerId: 'credential',
-        accountId: String(userId),
-        password: passwordHash,
+      await createUser(tx, {
+        // リンクが届いたことが、本人の確認になる（account.md 5.2）
+        user: { ...withFullName(names), email, emailVerified: true },
+        passwordHash,
+        role,
+        departmentId,
+        // 登録までに保護者がやめていたら、結び付けずに登録する
+        guardianId: guardianId !== null && (await lockGuardian(tx, guardianId)) ? guardianId : null,
+        actorId,
       })
-
-      const granted: { role: Role; departmentId: number | null }[] = [
-        { role: 'CLUB_MEMBER', departmentId: null },
-      ]
-      if (role !== 'CLUB_MEMBER') granted.push({ role, departmentId })
-      await tx.insert(memberships).values(granted.map((membership) => ({ userId, ...membership })))
-      await tx.insert(roleChangeLogs).values(
-        granted.map((membership) => ({
-          actorId,
-          targetUserId: userId,
-          action: 'GRANT' as const,
-          ...membership,
-        })),
-      )
-
-      if (guardianId !== null) {
-        // 保護者が同時にクラブをやめる処理とすれ違わないよう、行をロックしてから確かめる
-        await tx.select({ id: users.id }).from(users).where(eq(users.id, guardianId)).for('share')
-        if (await canBeGuardian(tx, guardianId)) {
-          await tx.insert(guardianStudents).values({ guardianId, studentId: userId })
-          await tx
-            .insert(roleChangeLogs)
-            .values({ actorId, targetUserId: userId, action: 'LINK', relatedUserId: guardianId })
-        }
-      }
 
       await tx.update(invitations).set({ acceptedAt: new Date() }).where(eq(invitations.id, id))
       return { email }

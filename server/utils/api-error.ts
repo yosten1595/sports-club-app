@@ -15,6 +15,7 @@ const ERRORS = {
   INVITATION_EXISTS: [409, '招待中です。招待の一覧で再送するか、取り消してください'],
   INVITATION_CLOSED: [409, 'この招待は、もう変更できません'],
   DEPARTMENT_CLOSED: [409, 'この部門は閉鎖されています'],
+  LOGIN_ID_TAKEN: [409, 'このログイン ID は使われています'],
   PAYLOAD_TOO_LARGE: [413, '送る内容が大きすぎます'],
   TOO_MANY_REQUESTS: [429, '回数が多すぎます。しばらく待ってからお試しください'],
   INTERNAL_ERROR: [500, 'うまくいきませんでした。もう一度お試しください'],

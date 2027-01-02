@@ -228,22 +228,23 @@ describe('app_user ができないこと', () => {
   })
 })
 
-describe('自分の情報を変える', () => {
+describe('自分と自分の子の情報を変える', () => {
   const change = (person: Person) =>
     withUser(ids[person], async (tx) => {
       const changed = await tx
         .update(users)
         .set({ phone: '09012345678' })
         .returning({ id: users.id })
-      return changed.map(({ id }) => personOf(id))
+      return changed.map(({ id }) => personOf(id)).sort()
     })
 
-  it('条件を付けずに変えても、変わるのは自分だけ。子ども・やめた人は、自分も変えられない', async () => {
+  it('条件を付けずに変えても、変わるのは自分と自分の子だけ。子ども・やめた人は、自分も変えられない', async () => {
     const isGone: Person[] = ['クラブ会員の所属がない人', 'やめた日時が入った人']
     for (const person of everyone) {
       const isStudent = rolesOf(person).some(([role]) => role === 'STUDENT')
       const expected = isStudent || isGone.includes(person) ? [] : [person]
-      expect(await change(person), person).toEqual(expected)
+      const children = FAMILIES.flatMap(([guardian, child]) => (guardian === person ? [child] : []))
+      expect(await change(person), person).toEqual([...expected, ...children].sort())
     }
   })
 

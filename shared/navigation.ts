@@ -36,6 +36,13 @@ export const isOffice = ({ roles }: Viewer) => roles.includes('OFFICE')
 /** 携帯番号を登録して、連絡先に載せられるか（account.md 2 章） */
 export const canEditPhone = (viewer: Viewer) => isOffice(viewer) || viewer.roles.includes('COACH')
 
+/** 部門にも事務局にも所属していない会員か。閉鎖した部門だけの人も入る */
+const isPlainMember = ({ roles }: Viewer) => roles.every((role) => role === 'CLUB_MEMBER')
+
+/** 子どものアカウントを作れるか。保護者と、部門に所属していない大人（account.md 5.7） */
+export const canCreateChild = (viewer: Viewer) =>
+  !viewer.isChild && (viewer.roles.includes('GUARDIAN') || isPlainMember(viewer))
+
 /** アプリを開いたとき・ログインしたときの画面。事務局は「全体の状況」（dashboard.md 5.7） */
 export const homePath = (viewer: Viewer) => (isOffice(viewer) ? '/admin' : '/')
 
@@ -79,16 +86,14 @@ export function menuFor(viewer: Viewer): Menu {
 
   const office = isOffice(viewer)
   const isCoach = roles.includes('COACH')
-  const isGuardian = roles.includes('GUARDIAN')
-  /** 部門に所属していない会員 */
-  const isPlainMember = !office && !isCoach && !isGuardian
+  const isPlain = isPlainMember(viewer)
 
   const items = [
-    qa(office ? '質問・問い合わせ・Q&A' : isPlainMember ? '問い合わせ・Q&A' : '質問・Q&A'),
+    qa(office ? '質問・問い合わせ・Q&A' : isPlain ? '問い合わせ・Q&A' : '質問・Q&A'),
     CONTACTS,
     ...(isCoach ? [ROSTER] : []),
     ...(isCoach && !office ? [PLACES] : []), // 事務局は「管理」の中にある
-    ...(isGuardian || isPlainMember || hasChildren ? [CHILDREN] : []),
+    ...(canCreateChild(viewer) || hasChildren ? [CHILDREN] : []),
     SETTINGS,
   ]
 
@@ -103,7 +108,7 @@ export function menuFor(viewer: Viewer): Menu {
   }
   return {
     // 部門に所属していない会員は、トークを使わない
-    tabs: [HOME, CALENDAR, ANNOUNCEMENTS, ...(isPlainMember ? [] : [TALK]), more('その他')],
+    tabs: [HOME, CALENDAR, ANNOUNCEMENTS, ...(isPlain ? [] : [TALK]), more('その他')],
     more: [{ items }],
   }
 }
