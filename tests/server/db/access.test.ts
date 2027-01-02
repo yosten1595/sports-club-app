@@ -1,4 +1,4 @@
-import { sql } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import pg from 'pg'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createWithUser } from '../../../server/db/client.ts'
@@ -209,7 +209,7 @@ describe('app_user ができないこと', () => {
   it.each([
     ['club_settings', 'updated_at'],
     ['departments', 'updated_at'],
-    ['users', 'updated_at'],
+    ['users', 'deleted_at'],
     ['memberships', 'created_at'],
     ['guardian_students', 'created_at'],
   ])('%s は、事務局でもまだ書けない', async (table, column) => {
@@ -225,6 +225,46 @@ describe('app_user ができないこと', () => {
     expect(rows).toEqual([
       { rolsuper: false, rolbypassrls: false, rolcreaterole: false, rolcreatedb: false },
     ])
+  })
+})
+
+describe('自分の情報を変える', () => {
+  const change = (person: Person) =>
+    withUser(ids[person], async (tx) => {
+      const changed = await tx
+        .update(users)
+        .set({ phone: '09012345678' })
+        .returning({ id: users.id })
+      return changed.map(({ id }) => personOf(id))
+    })
+
+  it('条件を付けずに変えても、変わるのは自分だけ。子ども・やめた人は、自分も変えられない', async () => {
+    const isGone: Person[] = ['クラブ会員の所属がない人', 'やめた日時が入った人']
+    for (const person of everyone) {
+      const isStudent = rolesOf(person).some(([role]) => role === 'STUDENT')
+      const expected = isStudent || isGone.includes(person) ? [] : [person]
+      expect(await change(person), person).toEqual(expected)
+    }
+  })
+
+  it('部門なしの子も、変えられない', async () => {
+    const child = await createUser(database.db)
+    await database.db.insert(memberships).values({ userId: child.id, role: 'CLUB_MEMBER' })
+    await database.db.insert(guardianStudents).values({ guardianId: ids.会員, studentId: child.id })
+    const changed = await withUser(child.id, (tx) =>
+      tx.update(users).set({ phone: null }).returning(),
+    )
+    expect(changed).toEqual([])
+    await database.db.delete(guardianStudents).where(eq(guardianStudents.studentId, child.id))
+    await database.db.delete(memberships).where(eq(memberships.userId, child.id))
+    await database.db.delete(users).where(eq(users.id, child.id))
+  })
+
+  it.each(['id', 'email', 'login_id'])('%s は変えられない', async (column) => {
+    const query = withUser(ids.会員, (tx) =>
+      tx.execute(sql.raw(`UPDATE users SET ${column} = NULL`)),
+    )
+    await expect(query).rejects.toMatchObject({ cause: { code: '42501' } })
   })
 })
 

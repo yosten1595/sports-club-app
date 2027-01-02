@@ -15,7 +15,7 @@ const toHiragana = (text: string) =>
 const NAME = /^[\p{Script=Han}ぁ-ゖゝゞァ-ヺヽヾー・]{1,20}$/u
 const KANA = /^[ぁ-ゖゝゞー・]{1,20}$/u
 
-const nameSchema = (label: string) => {
+const namePart = (label: string) => {
   const message = `${label}は、漢字・ひらがな・カタカナで入力してください`
   return z.string(message).trim().overwrite(normalizeKana).regex(NAME, message)
 }
@@ -29,11 +29,13 @@ const kanaSchema = z
 
 /** 名前の 4 つの項目（account.md 5.1）。登録・子の作成・名前の変更で使う */
 export const nameFields = {
-  familyName: nameSchema('姓'),
-  givenName: nameSchema('名'),
+  familyName: namePart('姓'),
+  givenName: namePart('名'),
   familyNameKana: kanaSchema,
   givenNameKana: kanaSchema,
 }
+
+export const nameSchema = z.object(nameFields)
 
 /** 空のときの印。画面では、文は出さずに、欄の枠を赤くするだけにする */
 const EMPTY = '入力してください'
@@ -52,6 +54,9 @@ export const nameInputFields = {
   familyNameKana: kanaInput,
   givenNameKana: kanaInput,
 }
+
+export const nameFormSchema = z.object(nameInputFields)
+export type NameForm = z.infer<typeof nameFormSchema>
 
 /** 名前の 4 つの欄の間違いから、画面に出す文を選ぶ。空の欄の分は出さず、同じ文は 1 つにする */
 export const nameErrorMessages = (errors: readonly { name?: string; message: string }[]) => [

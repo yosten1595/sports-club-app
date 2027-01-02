@@ -33,6 +33,9 @@ export const MORE_PATH = '/more'
 
 export const isOffice = ({ roles }: Viewer) => roles.includes('OFFICE')
 
+/** 携帯番号を登録して、連絡先に載せられるか（account.md 2 章） */
+export const canEditPhone = (viewer: Viewer) => isOffice(viewer) || viewer.roles.includes('COACH')
+
 /** アプリを開いたとき・ログインしたときの画面。事務局は「全体の状況」（dashboard.md 5.7） */
 export const homePath = (viewer: Viewer) => (isOffice(viewer) ? '/admin' : '/')
 

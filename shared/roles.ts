@@ -22,3 +22,19 @@ export const invitationLabel = (role: Role, departmentName: string | null) => {
   if (departmentName) return `${departmentName}の${ROLE_NAMES[role]}`
   return role === 'OFFICE' ? ROLE_NAMES.OFFICE : `${ROLE_NAMES[role]}（部門なし）`
 }
+
+/** 所属。部門に付かないロールなら、部門は null */
+export interface Membership {
+  role: Role
+  departmentId: number | null
+  departmentName: string | null
+}
+
+/** その人の所属を 1 行で：「サッカー部門の指導者・陸上部門の保護者」。memberships は部門の並び順 */
+export function roleSummary(memberships: readonly Membership[], isChild: boolean): string {
+  const office = memberships.some(({ role }) => role === 'OFFICE') ? [ROLE_NAMES.OFFICE] : []
+  const inDepartments = memberships.flatMap(({ role, departmentName }) =>
+    departmentName ? [`${departmentName}の${ROLE_NAMES[role]}`] : [],
+  )
+  return [...office, ...inDepartments].join('・') || `部門なしの会員${isChild ? '（子ども）' : ''}`
+}

@@ -20,6 +20,7 @@ export const authUser = pgRole('app_auth').existing()
 export const activeUserId = sql`(SELECT app.active_user_id())`
 export const isActive = sql`${activeUserId} IS NOT NULL`
 export const isOffice = sql`(SELECT app.is_office())`
+export const isChild = sql`(SELECT app.is_child())`
 export const childIds = sql`(SELECT app.child_ids())`
 export const coachedStudentIds = sql`(SELECT app.coached_student_ids())`
 
