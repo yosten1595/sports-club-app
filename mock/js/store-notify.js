@@ -25,6 +25,7 @@
     MESSAGE: { label: 'メッセージ', icon: 'mail' },
     FACILITY: { label: '施設', icon: 'place' },
     REPORT: { label: '通報', icon: 'flag' },
+    ACCOUNT: { label: 'アカウント', icon: 'user' },
   }
   /** 予定の変更の連絡は、連絡として作るが、通知の種類は「予定」（notification.md 5.1） */
   const EVENT_ACTIONS = ['UPDATE', 'CANCEL', 'UNCANCEL', 'RAIN', 'NORMAL']

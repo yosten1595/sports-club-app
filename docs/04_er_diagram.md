@@ -91,10 +91,12 @@ erDiagram
         bigint id PK
         bigint actor_id FK "操作した人 最初の事務局はNULL"
         bigint target_user_id FK "対象の人（親子では子）"
-        varchar action "GRANT/REVOKE/LINK/UNLINK/PASSWORD_RESET"
+        varchar action "GRANT/REVOKE/LINK/UNLINK/PASSWORD_RESET/RENAME"
         bigint department_id "NULL可"
         varchar role "GRANT・REVOKEのときだけ"
         bigint related_user_id FK "親子の保護者 LINK・UNLINKのときだけ"
+        varchar name_before "直す前の名前 RENAMEのときだけ"
+        varchar name_after "直したあとの名前 RENAMEのときだけ"
         timestamptz created_at
     }
 
@@ -400,7 +402,7 @@ erDiagram
     notifications {
         bigint id PK
         bigint user_id FK
-        varchar type "ANNOUNCEMENT/EVENT/REMINDER/QUESTION/ANSWER/MESSAGE/REPORT/FACILITY"
+        varchar type "ANNOUNCEMENT/EVENT/REMINDER/QUESTION/ANSWER/MESSAGE/REPORT/FACILITY/ACCOUNT"
         varchar source_key "操作の印（1人1通）"
         varchar title
         text body
@@ -658,7 +660,7 @@ erDiagram
 | memberships | チェック制約：`role IN ('OFFICE', 'CLUB_MEMBER')` なら `department_id IS NULL`、それ以外なら `department_id IS NOT NULL` | 事務局・クラブ会員と部門のロールの取り違えを防ぐ |
 | club_settings | チェック制約 `id = 1` | クラブの設定を 1 行だけにする |
 | guardian_students | チェック制約 `guardian_id <> student_id`。インデックス `(student_id)` | 自分を自分の子にしない・子のほうから保護者を探す |
-| role_change_logs | チェック制約：`GRANT`・`REVOKE` なら `role` が必須で `related_user_id` は NULL、`LINK`・`UNLINK` なら `related_user_id` が必須で `role` は NULL、`PASSWORD_RESET` ならどちらも NULL。インデックス `(target_user_id, id)` | 記録の形をそろえる・人で絞り込む |
+| role_change_logs | チェック制約：`GRANT`・`REVOKE` なら `role` が必須で `related_user_id` は NULL、`LINK`・`UNLINK` なら `related_user_id` が必須で `role` は NULL、`PASSWORD_RESET`・`RENAME` ならどちらも NULL。`name_before`・`name_after` は、`RENAME` なら必須で、ほかは NULL。インデックス `(target_user_id, id)` | 記録の形をそろえる・人で絞り込む |
 | events | インデックス `(department_id, starts_at)`。全体の予定用に部分インデックス `(starts_at) WHERE department_id IS NULL` | カレンダーの表示（全体と部門を重ねて取る） |
 | events | チェック制約 `ends_at > starts_at`、`ends_at <= starts_at + interval '14 days'`、`place_mode IN ('NORMAL', 'RAIN')`、`place_mode = 'RAIN'` なら `place_rain_id IS NOT NULL`、`place_rain_id <> place_normal_id`、`attendance_required` なら `attendance_deadline IS NOT NULL`、`attendance_deadline <= starts_at` | 雨天時の場所がないのに切り替えない・同じ施設を雨天時に選ばない・日をまたぐ予定を 14 日までにする・回答期限を始まりより前にする |
 | events | 一意制約 `(created_by, request_id, starts_at)` | 二重の送信を防ぐ。まとめて登録した予定は同じ `request_id` を持つので、`starts_at` まで含めて一意にする（[予定の機能定義書 8 章](features/schedule.md#8-データ)） |
@@ -697,7 +699,7 @@ erDiagram
 | | memberships | 所属（ユーザー × 範囲 × ロール） | ADM-04 |
 | | guardian_students | 保護者と生徒の親子 | ACC-02, ATT-01 |
 | | invitations | 招待 | ADM-03, ACC-01 |
-| | role_change_logs | 権限変更の記録（所属の付け外し・親子の結び付け・事務局によるパスワードの設定し直し） | ADM-05 |
+| | role_change_logs | 権限変更の記録（所属の付け外し・親子の結び付け・事務局によるパスワードの設定し直し・名前の直し） | ADM-05 |
 | | accounts | パスワード | ACC-01〜04 |
 | | sessions | ログイン中の端末 | ACC-03 |
 | | verifications | パスワードの再設定のリンク | ACC-04 |

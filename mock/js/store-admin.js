@@ -27,7 +27,7 @@
 
   /** 権限変更の記録を 1 行足す（追加だけ。organization.md 5.6） */
   function logRole(o) {
-    db().role_change_logs.push({
+    const row = {
       id: nextId(db().role_change_logs),
       actor_id: o.actor ? o.actor.id : null,
       target_user_id: o.target.id,
@@ -35,8 +35,12 @@
       department_id: o.department_id == null ? null : o.department_id,
       role: o.role || null,
       related_user_id: o.related ? o.related.id : null,
+      name_before: o.before || null, // RENAME のときだけ
+      name_after: o.after || null,
       created_at: o.at || nowIso(),
-    })
+    }
+    db().role_change_logs.push(row)
+    return row
   }
 
   // ---- 人の状態 ----
@@ -370,18 +374,49 @@
     return {}
   }
 
-  // ---- 子どものアカウントを直す（organization.md 5.5） ----
-  function renameChildByOffice(u, p, f) {
+  // ---- 名前・子どものパスワードを直す（organization.md 5.5） ----
+  const fullName = (p) => `${p.name}（${p.name_kana}）`
+  /** 事務局が、在籍中の人（大人・子ども）の名前を直す。本人（子どもなら保護者にも）に知らせ、記録に残す */
+  function renameByOffice(u, p, f) {
     if (!S.isOffice(u)) return { error: 'NOT_FOUND' }
-    if (!S.isChild(p)) return { error: 'FORBIDDEN' } // 大人の名前は本人が直す
+    if (p.deleted_at) return { error: 'FORMER_MEMBER' }
     const { v, err } = S.checkName(f)
     if (Object.keys(err).length) return { error: 'VALIDATION_ERROR', fields: err }
+    const before = fullName(p)
     Object.assign(p, v, {
       name: `${v.family_name} ${v.given_name}`,
       name_kana: `${v.family_name_kana} ${v.given_name_kana}`,
     })
-    S.save() // 名前を直したことは記録に残さない（権限に関係しないため）
-    return {}
+    const after = fullName(p)
+    if (after === before) return {} // 変わっていなければ、通知も記録も作らない
+    const log = logRole({ actor: u, target: p, action: 'RENAME', before, after })
+    const child = S.isChild(p)
+    const key = `user-rename:${log.id}`
+    const send = (people, title, how, link) =>
+      S.notify({
+        type: 'ACCOUNT',
+        key,
+        userIds: people.map((x) => x.id).filter((id) => id !== u.id),
+        title,
+        body: `${after}に直しました。違うときは、${how}。`,
+        link,
+        noSave: true,
+      })
+    send(
+      [p],
+      '事務局が名前を直しました',
+      child ? '保護者か事務局に伝えてください' : '設定から直せます',
+      '/settings',
+    )
+    if (child)
+      send(
+        S.guardians(p),
+        `事務局が${p.name}さんの名前を直しました`,
+        '設定から直せます',
+        '/settings/children',
+      )
+    S.save()
+    return { changed: true }
   }
   function resetPasswordByOffice(u, p, f) {
     if (!S.isOffice(u)) return { error: 'NOT_FOUND' }
@@ -1043,7 +1078,7 @@
     linkGuardian,
     unlinkCheck,
     unlinkGuardian,
-    renameChildByOffice,
+    renameByOffice,
     resetPasswordByOffice,
     leavePreview,
     leaveClub,
