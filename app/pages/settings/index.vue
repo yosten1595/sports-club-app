@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { canEditPhone, isOffice } from '#shared/navigation'
+import { canEditPhone, canSeeChildren, isOffice } from '#shared/navigation'
 import { roleSummary } from '#shared/roles'
 
-// SCR-40 設定。通知の設定・子どものアカウントへのリンクは、それぞれの実装で足す
+// SCR-40 設定。通知の設定は、通知の実装で足す
 definePageMeta({ title: '設定', back: true })
 
 const viewer = useViewer()
@@ -101,20 +101,28 @@ async function logOut() {
       </section>
     </template>
 
-    <MenuRow
-      label="ログアウト"
-      icon="i-lucide-log-out"
-      danger
-      :disabled="sending"
-      @click="logOut"
-    />
+    <div class="divide-y divide-default">
+      <MenuRow
+        v-if="viewer && canSeeChildren(viewer)"
+        label="子どものアカウント"
+        icon="i-lucide-user"
+        to="/settings/children"
+      />
+      <MenuRow
+        label="ログアウト"
+        icon="i-lucide-log-out"
+        danger
+        :disabled="sending"
+        @click="logOut"
+      />
+    </div>
 
     <template v-if="profile">
       <NameModal
         v-if="editing === 'name'"
-        :profile="profile"
+        :person="profile"
+        :action="async (names) => onSaved(await saveProfile(names))"
         @close="editing = undefined"
-        @saved="onSaved"
       />
       <PhoneModal
         v-if="editing === 'phone'"

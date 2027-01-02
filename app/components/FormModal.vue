@@ -18,7 +18,10 @@ function requestClose() {
 /** 最初の入力欄から始める（既定では × になる） */
 function focusFirstField(event: Event) {
   event.preventDefault()
-  document.getElementById(formId)?.querySelector<HTMLElement>('input, select, textarea')?.focus()
+  document
+    .getElementById(formId)
+    ?.querySelector<HTMLElement>('input:not([hidden]), select, textarea')
+    ?.focus()
 }
 </script>
 

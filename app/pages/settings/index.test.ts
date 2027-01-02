@@ -74,16 +74,18 @@ beforeEach(() => {
 afterEach(cleanup)
 
 describe('ロールごとの見え方', () => {
-  it.each<[Role, string, boolean]>([
-    ['OFFICE', '事務局', true],
-    ['COACH', 'サッカー部門の指導者', true],
-    ['GUARDIAN', 'サッカー部門の保護者', false],
-    ['CLUB_MEMBER', '部門なしの会員', false],
-  ])('%s', async (role, label, hasPhone) => {
+  it.each<[Role, string, boolean, boolean]>([
+    ['OFFICE', '事務局', true, false],
+    ['COACH', 'サッカー部門の指導者', true, false],
+    ['GUARDIAN', 'サッカー部門の保護者', false, true],
+    ['CLUB_MEMBER', '部門なしの会員', false, true],
+  ])('%s', async (role, label, hasPhone, hasChildrenLink) => {
     await open(role)
     expect(screen.getByText(label)).toBeTruthy()
     expect(button('名前を直す')).toBeTruthy()
     expect(screen.queryByRole('heading', { name: '携帯番号' }) !== null).toBe(hasPhone)
+    const main = within(screen.getByRole('main'))
+    expect(main.queryByRole('link', { name: '子どものアカウント' }) !== null).toBe(hasChildrenLink)
   })
 
   it('子どもは見るだけで、ログイン ID を出す', async () => {

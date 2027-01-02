@@ -6,7 +6,9 @@ const { profile, note } = defineProps<{ profile: Profile; note: string }>()
 const emit = defineEmits<{ close: []; saved: [profile: Profile] }>()
 
 const state = reactive({ phone: profile.phone ?? '', phonePublic: profile.phonePublic })
-const { sending, message, save } = useProfileSave((saved) => emit('saved', saved))
+const { sending, message, save } = useSave(async (input: object) =>
+  emit('saved', await saveProfile(input)),
+)
 
 const input = useTemplateRef('input')
 function onError() {
