@@ -3238,3 +3238,11 @@ label.check {
     border-color: var(--primary);
   }
 }
+
+/* 名前の欄の間違い */
+.name-grid input[aria-invalid='true'] {
+  border-color: var(--urgent);
+}
+.field-error[data-for='person_name'] {
+  white-space: pre-line;
+}

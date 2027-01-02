@@ -13,7 +13,6 @@ const typed = (name: string) =>
 
 const route = useRoute()
 const state = reactive({ account: typed('account'), password: typed('password') })
-const isPasswordShown = ref(false)
 const sending = ref(false)
 const message = ref('')
 
@@ -59,26 +58,7 @@ async function logIn({ data }: FormSubmitEvent<{ account: string; password: stri
         />
       </UFormField>
       <UFormField label="パスワード" name="password">
-        <UInput
-          v-model="state.password"
-          :type="isPasswordShown ? 'text' : 'password'"
-          autocomplete="current-password"
-          autocapitalize="none"
-          spellcheck="false"
-          class="w-full"
-          :ui="{ base: 'pe-12', trailing: 'pe-0' }"
-        >
-          <template #trailing>
-            <UButton
-              color="neutral"
-              variant="ghost"
-              :icon="isPasswordShown ? 'i-lucide-eye-off' : 'i-lucide-eye'"
-              :aria-label="isPasswordShown ? 'パスワードを隠す' : 'パスワードを表示'"
-              class="min-w-11"
-              @click="isPasswordShown = !isPasswordShown"
-            />
-          </template>
-        </UInput>
+        <PasswordInput v-model="state.password" autocomplete="current-password" />
       </UFormField>
       <!-- 文が出てもボタンの位置が動かないよう、1 行分を空けておく -->
       <p role="alert" class="mb-2 min-h-6 text-error">{{ message }}</p>

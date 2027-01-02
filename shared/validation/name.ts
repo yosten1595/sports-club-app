@@ -20,7 +20,7 @@ const nameSchema = (label: string) => {
   return z.string(message).trim().overwrite(normalizeKana).regex(NAME, message)
 }
 
-const KANA_MESSAGE = 'ふりがなは、ひらがなで入力してください'
+const KANA_MESSAGE = 'ふりがなは、ひらがなで入力をお願いします'
 const kanaSchema = z
   .string(KANA_MESSAGE)
   .trim()
@@ -34,3 +34,30 @@ export const nameFields = {
   familyNameKana: kanaSchema,
   givenNameKana: kanaSchema,
 }
+
+/** 空のときの印。画面では、文は出さずに、欄の枠を赤くするだけにする */
+const EMPTY = '入力してください'
+const filled = z.string().trim().min(1, EMPTY)
+/** 空なら、上の EMPTY だけにする */
+const matches = (pattern: RegExp) => (text: string) => !text || pattern.test(text)
+const nameInput = filled
+  .overwrite(normalizeKana)
+  .refine(matches(NAME), '姓・名に使えない文字が入っています')
+const kanaInput = filled.refine(matches(KANA), KANA_MESSAGE)
+
+/** 画面の入力欄で使う、名前の 4 つの項目。ふりがなは、カタカナも直さずに断る（account.md 5.1） */
+export const nameInputFields = {
+  familyName: nameInput,
+  givenName: nameInput,
+  familyNameKana: kanaInput,
+  givenNameKana: kanaInput,
+}
+
+/** 名前の 4 つの欄の間違いから、画面に出す文を選ぶ。空の欄の分は出さず、同じ文は 1 つにする */
+export const nameErrorMessages = (errors: readonly { name?: string; message: string }[]) => [
+  ...new Set(
+    errors
+      .filter(({ name = '', message }) => name in nameInputFields && message !== EMPTY)
+      .map(({ message }) => message),
+  ),
+]
