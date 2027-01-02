@@ -32,6 +32,7 @@ export default defineNuxtConfig({
   routeRules: {
     // URL にリンクの値が入る画面。ほかへ移るときに、URL を伝えない（account.md 6 章）
     '/invite/**': { headers: { 'referrer-policy': 'no-referrer' } },
+    '/password/reset/**': { headers: { 'referrer-policy': 'no-referrer' } },
   },
   typescript: {
     strict: true,

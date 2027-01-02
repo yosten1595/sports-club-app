@@ -6,13 +6,8 @@ import { loginSchema } from '#shared/validation/auth'
 definePageMeta({ title: 'ログイン', public: true, layout: false })
 useHead({ title: 'ログイン' })
 
-/** JavaScript が動き出す前に入れられた文字（ブラウザの自動入力など）。引き継がないと消えてしまう */
-const typed = (name: string) =>
-  (import.meta.client && document.querySelector<HTMLInputElement>(`input[name=${name}]`)?.value) ||
-  ''
-
 const route = useRoute()
-const state = reactive({ account: typed('account'), password: typed('password') })
+const state = reactive({ account: typedText('account'), password: typedText('password') })
 const sending = ref(false)
 const message = ref('')
 
@@ -64,7 +59,12 @@ async function logIn({ data }: FormSubmitEvent<{ account: string; password: stri
       <p role="alert" class="mb-2 min-h-6 text-error">{{ message }}</p>
       <UButton type="submit" block :loading="sending" class="min-h-12">ログイン</UButton>
     </UForm>
-    <p class="mt-8 text-sm text-muted">
+    <p class="my-4">
+      <NuxtLink to="/password/forgot" class="text-primary underline-offset-3 hover:underline">
+        パスワードを忘れた方
+      </NuxtLink>
+    </p>
+    <p class="text-sm leading-[1.55] text-muted">
       ※ アカウントは招待制です。クラブの事務局にお問い合わせください。
     </p>
   </main>
