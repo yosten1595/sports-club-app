@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import type { FormSubmitEvent } from '@nuxt/ui'
 import { invitationLabel } from '#shared/roles'
-import { nameErrorMessages } from '#shared/validation/name'
 import { registrationFormSchema, type RegistrationForm } from '#shared/validation/registration'
 
 // SCR-02 招待からの登録
@@ -26,7 +25,7 @@ const {
   immediate: !viewer.value,
 })
 
-const state = reactive<RegistrationForm>({
+const state = ref<RegistrationForm>({
   familyName: '',
   givenName: '',
   familyNameKana: '',
@@ -51,20 +50,8 @@ const canRetry = computed(() => !closedMessage.value && !isClosed(invitationErro
 const label = computed(
   () => invitation.value && invitationLabel(invitation.value.role, invitation.value.departmentName),
 )
-const nameFields = [
-  { name: 'familyName', label: '姓', autocomplete: 'family-name' },
-  { name: 'givenName', label: '名', autocomplete: 'given-name' },
-  { name: 'familyNameKana', label: 'せい', autocomplete: 'off' },
-  { name: 'givenNameKana', label: 'めい', autocomplete: 'off' },
-] as const
 
 const form = useTemplateRef('form')
-/** 名前の 4 つの欄の間違い。欄が狭いので、下にまとめて出す */
-const nameErrors = computed(() => nameErrorMessages(form.value?.errors ?? []))
-
-/** 名前の欄は、離れたときにも確かめる。続きを入れる前に気づけるように */
-const checkName = (name: (typeof nameFields)[number]['name']) =>
-  form.value?.validate({ name, silent: true })
 
 async function register({ data }: FormSubmitEvent<RegistrationForm>) {
   if (sending.value) return
@@ -163,31 +150,7 @@ async function logOut() {
           <!-- username にすると、ブラウザがパスワードと一緒に覚えられる -->
           <UInput :model-value="invitation.email" readonly autocomplete="username" class="w-full" />
         </UFormField>
-        <div class="grid grid-cols-2 gap-x-3 gap-y-2">
-          <UFormField
-            v-for="field in nameFields"
-            :key="field.name"
-            :label="field.label"
-            :name="field.name"
-            :error="false"
-          >
-            <UInput
-              v-model="state[field.name]"
-              :autocomplete="field.autocomplete"
-              maxlength="20"
-              class="w-full"
-              @change="checkName(field.name)"
-            />
-          </UFormField>
-        </div>
-        <div class="mt-2 text-sm leading-[1.55]">
-          <div role="alert" class="text-error">
-            <p v-for="error in nameErrors" :key="error">{{ error }}</p>
-          </div>
-          <p class="text-muted">
-            本名のフルネームを入れてください（ニックネームは使えません）。漢字の名前は漢字で、漢字のない名前はひらがな・カタカナで入れます。ふりがなはひらがなでお願いします
-          </p>
-        </div>
+        <NameFields v-model="state" :form="form" />
         <UFormField label="パスワード" name="password" class="mb-3.5">
           <PasswordInput v-model="state.password" autocomplete="new-password" />
         </UFormField>
