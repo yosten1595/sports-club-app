@@ -181,14 +181,13 @@
     S.save()
     return {}
   }
-  /** 子のパスワードを設定し直す。その子のログインはすべての端末で切れる */
+  /** 子のパスワードを設定し直す。その子のログインはすべての端末で切れる。家族の中のことなので、記録には残さない（organization.md 5.6） */
   function resetChildPassword(u, c, f) {
     if (!isMyChild(u, c)) return { error: 'NOT_FOUND' }
     if (!canResetChildPassword(u, c)) return { error: 'FORBIDDEN' }
     const err = passwordError(f.password, f.confirm)
     if (Object.keys(err).length) return { error: 'VALIDATION_ERROR', fields: err }
     c.password = f.password
-    logRole({ actor: u, target: c, action: 'PASSWORD_RESET' })
     S.save()
     return {}
   }
