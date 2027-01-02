@@ -55,7 +55,11 @@ export const departments = pgTable(
     updatedAt: updatedAt(),
     closedAt: timestamptz('closed_at'),
   },
-  (t) => [readPolicy('departments', sql`${isOffice} OR (${t.closedAt} IS NULL AND ${isActive})`)],
+  (t) => [
+    readPolicy('departments', sql`${isOffice} OR (${t.closedAt} IS NULL AND ${isActive})`),
+    // 招待の内容を見せる・閉鎖を確かめるため。読める列は、drizzle/0011 で絞る
+    authPolicy('departments', 'select'),
+  ],
 )
 
 /** 所属（ユーザー × 範囲 × ロール）。クラブ会員と事務局は部門が空（ER 図 2.1） */
@@ -85,7 +89,7 @@ export const memberships = pgTable(
       'memberships',
       sql`${isOffice} OR ${t.userId} = ${activeUserId} OR ${t.userId} IN ${childIds}`,
     ),
-    authPolicy('memberships', 'select'),
+    authPolicy('memberships', 'all'),
   ],
 )
 
@@ -110,5 +114,6 @@ export const guardianStudents = pgTable(
       'guardian_students',
       sql`${isOffice} OR ${t.guardianId} = ${activeUserId} OR ${t.studentId} = ${activeUserId} OR ${t.studentId} IN ${coachedStudentIds}`,
     ),
+    authPolicy('guardian_students', 'all'),
   ],
 )

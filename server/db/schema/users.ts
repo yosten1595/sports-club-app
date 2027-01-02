@@ -32,6 +32,6 @@ export const users = pgTable(
       sql`${t.nameKana} = ${t.familyNameKana} || ' ' || ${t.givenNameKana}`,
     ),
     readPolicy('users', sql`${isOffice} OR ${t.id} = ${activeUserId} OR ${t.id} IN ${childIds}`),
-    authPolicy('users', 'select'),
+    authPolicy('users', 'all'),
   ],
 )

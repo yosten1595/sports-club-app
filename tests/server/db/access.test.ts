@@ -289,7 +289,7 @@ describe('招待', () => {
 })
 
 describe('ログイン用のユーザー（app_auth）', () => {
-  it.each(['accounts', 'sessions', 'rate_limits'])(
+  it.each(['accounts', 'sessions', 'rate_limits', 'role_change_logs'])(
     '%s は、app_user では読めない',
     async (table) => {
       const error = await withUser(ids.事務局, (tx) =>
@@ -309,20 +309,30 @@ describe('ログイン用のユーザー（app_auth）', () => {
           GROUP BY table_name ORDER BY table_name`,
     )
     expect(rows.map((row) => row.allowed)).toEqual([
-      'accounts:SELECT',
-      'memberships:SELECT',
+      'accounts:INSERT,SELECT',
+      'guardian_students:INSERT,SELECT',
+      'invitations:SELECT',
+      'memberships:INSERT,SELECT',
       'rate_limits:DELETE,INSERT,SELECT,UPDATE',
+      'role_change_logs:INSERT',
       'sessions:DELETE,INSERT,SELECT,UPDATE',
-      'users:SELECT',
+      'users:INSERT,SELECT',
     ])
 
-    // 列ごとに許しているもの。クラブは名前だけで、代表番号は読めない
+    // 列ごとに許しているもの。代表番号は読めず、できた利用者・招待の中身は変えられない
     const { rows: columns } = await database.db.execute<{ allowed: string }>(
-      sql`SELECT table_name || '.' || column_name || ':' || privilege_type AS allowed
-          FROM information_schema.role_column_grants
-          WHERE grantee = 'app_auth' AND table_name = 'club_settings'`,
+      sql`SELECT c.relname || '.' || a.attname || ':' || p.privilege_type AS allowed
+          FROM pg_attribute a JOIN pg_class c ON c.oid = a.attrelid, aclexplode(a.attacl) p
+          WHERE p.grantee = 'app_auth'::regrole ORDER BY allowed`,
     )
-    expect(columns.map((row) => row.allowed)).toEqual(['club_settings.name:SELECT'])
+    expect(columns.map((row) => row.allowed)).toEqual([
+      'club_settings.name:SELECT',
+      'departments.closed_at:SELECT',
+      'departments.id:SELECT',
+      'departments.name:SELECT',
+      'invitations.accepted_at:UPDATE',
+      'users.updated_at:UPDATE',
+    ])
   })
 })
 

@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm'
 import { char, check, pgPolicy, pgTable, uniqueIndex, varchar } from 'drizzle-orm/pg-core'
 import { ROLES } from '../../../shared/roles.ts'
-import { activeUserId, appUser, isOffice, readPolicy } from './access.ts'
+import { activeUserId, appUser, authPolicy, isOffice, readPolicy } from './access.ts'
 import { createdAt, primaryId, refId, timestamptz } from './columns.ts'
 import { departments } from './organization.ts'
 import { users } from './users.ts'
@@ -55,5 +55,6 @@ export const invitations = pgTable(
       using: isOffice,
       withCheck: isOffice,
     }),
+    authPolicy('invitations', 'all'),
   ],
 )

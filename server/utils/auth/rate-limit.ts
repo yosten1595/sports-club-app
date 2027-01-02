@@ -14,6 +14,7 @@ interface Rule {
 // 回数と時間は account.md 5.6 の表
 const LOGIN_BY_ACCOUNT: Rule = { name: 'login-ip-account', limit: 5, seconds: 60 }
 const LOGIN_BY_IP: Rule = { name: 'login-ip', limit: 100, seconds: 10 * 60 }
+const LINK_BY_IP: Rule = { name: 'link-ip', limit: 10, seconds: 60 }
 
 /** IP アドレスやメールアドレスを残さないよう、秘密の鍵を使ったハッシュにする */
 const hashKey = (rule: Rule, unit: string) =>
@@ -63,14 +64,14 @@ async function undo({ keyHash, startedAt }: Extract<Hit, { allowed: true }>) {
     .where(and(eq(rateLimits.keyHash, keyHash), eq(rateLimits.windowStartedAt, startedAt)))
 }
 
+/** 数えた結果。上限を超えていたら待つ秒数、そうでなければ、成功したときに呼んで取り消すもの */
+type Counted = { waitSeconds: number } | { succeeded: () => Promise<void> }
+
 /**
  * ログインを 1 回と数える。**パスワードを確かめる前に**呼び、成功したら succeeded を呼んで取り消す。
  * あとから数えると、同時に送られたときに、数える前にすべて通ってしまう（account.md 5.6）。
  */
-export async function countLogin(
-  ip: string,
-  account: string,
-): Promise<{ waitSeconds: number } | { succeeded: () => Promise<void> }> {
+export async function countLogin(ip: string, account: string): Promise<Counted> {
   const unit = ipUnit(ip)
   const byAccount = await hit(LOGIN_BY_ACCOUNT, `${unit}\n${account.toLowerCase()}`)
   if (!byAccount.allowed) return { waitSeconds: byAccount.waitSeconds }
@@ -86,4 +87,10 @@ export async function countLogin(
       await undo(byIp)
     },
   }
+}
+
+/** 招待・パスワードの再設定のリンクを使うのを 1 回と数える。**確かめる前に**呼び、使えるリンクなら succeeded で取り消す */
+export async function countLink(ip: string): Promise<Counted> {
+  const byIp = await hit(LINK_BY_IP, ipUnit(ip))
+  return byIp.allowed ? { succeeded: () => undo(byIp) } : { waitSeconds: byIp.waitSeconds }
 }

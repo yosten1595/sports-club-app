@@ -7,6 +7,7 @@ import {
   toWebHandler,
   type EventHandler,
   type H3Error,
+  type H3Event,
   type HTTPMethod,
 } from 'h3'
 import { beforeAll } from 'vitest'
@@ -38,9 +39,12 @@ interface RequestOptions {
 
 /**
  * API を、ログインの確かめ・エラーの形も含めて、本物と同じ順番で動かす。サーバーは立てないので速く、時刻も固定できる。
- * DB は useTestDatabase のもの。
+ * DB は useTestDatabase のもの。onRequest には、server/plugins/ で入れる処理を渡せる。
  */
-export function useTestApi(database: ReturnType<typeof useTestDatabase>) {
+export function useTestApi(
+  database: ReturnType<typeof useTestDatabase>,
+  onRequest?: (event: H3Event) => void,
+) {
   let handle: ReturnType<typeof toWebHandler>
 
   beforeAll(async () => {
@@ -52,7 +56,10 @@ export function useTestApi(database: ReturnType<typeof useTestDatabase>) {
     const load = async (file: string) =>
       (await import(/* @vite-ignore */ pathToFileURL(file).href)).default as EventHandler
     const onError = (await import('../../server/error-handler.ts')).default
-    const app = createApp({ onError: (error, event) => onError(error as H3Error, event) })
+    const app = createApp({
+      onRequest,
+      onError: (error, event) => onError(error as H3Error, event),
+    })
     app.use(await load(resolve(API_DIRECTORY, '../middleware/api.ts')))
     const router = createRouter({ preemptive: true })
     for (const { file, method, url } of apiRoutes) {
