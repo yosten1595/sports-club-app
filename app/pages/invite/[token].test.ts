@@ -35,6 +35,7 @@ const refuse = (status: number, message: string) => (_body: unknown, event: H3Ev
   setResponseStatus(event, status)
   return { error: { code: 'CODE', message } }
 }
+const KANA_ERROR = 'ふりがなは、ひらがなで入力をお願いします'
 const UNUSABLE = 'この招待は使えません。事務局にお問い合わせください'
 
 const open = () => renderSuspended(InvitePage, { route: '/invite/secret-token' })
@@ -48,7 +49,7 @@ async function fill(values: Record<string, string> = {}) {
   const all = {
     姓: '山田',
     名: '花子',
-    せい: 'ヤマダ',
+    せい: 'やまだ',
     めい: 'はなこ',
     パスワード: 'password1',
     'パスワード（確認）': 'password1',
@@ -89,7 +90,7 @@ describe('使える招待', () => {
   it('登録すると、画面を読み込み直してホームを開く', async () => {
     await fill()
     await waitFor(() => expect(move).toHaveBeenCalledWith('/'))
-    // 確認のパスワードは送らない。ふりがなは、ひらがなにそろえる
+    // 確認のパスワードは送らない
     expect(accept.mock.calls.map(([body]) => body)).toEqual([
       {
         token: 'secret-token',
@@ -113,13 +114,38 @@ describe('使える招待', () => {
   })
 
   it('入力の間違いは、理由を出して送らず、いちばん上の間違いに移る', async () => {
-    await fill({ 名: 'Hanako', せい: '', めい: '', 'パスワード（確認）': 'password2' })
-    expect(await screen.findByText('名は、漢字・ひらがな・カタカナで入力してください')).toBeTruthy()
-    // 「せい」と「めい」の同じ文は、1 つだけ出す
-    expect(screen.getAllByText('ふりがなは、ひらがなで入力してください')).toHaveLength(1)
-    expect(screen.getByText('パスワードが一致しません')).toBeTruthy()
+    await fill({ 名: 'Hanako', せい: 'ヤマダ', 'パスワード（確認）': 'password2' })
+    expect(await screen.findByText('パスワードが一致しません')).toBeTruthy()
+    expect(screen.getByText('姓・名に使えない文字が入っています')).toBeTruthy()
+    expect(screen.getByText(KANA_ERROR)).toBeTruthy()
     expect(document.activeElement).toBe(input('名'))
     expect(accept).not.toHaveBeenCalled()
+  })
+
+  it('名前が空なら、文は出さずに枠だけで知らせ、送らない', async () => {
+    await fill({ 姓: '', 名: '', せい: '', めい: '' })
+    await waitFor(() => expect(document.activeElement).toBe(input('姓')))
+    for (const label of ['姓', '名', 'せい', 'めい']) {
+      expect(input(label).getAttribute('aria-invalid')).toBe('true')
+    }
+    expect(screen.getAllByRole('alert').map((alert) => alert.textContent)).toEqual([''])
+    expect(accept).not.toHaveBeenCalled()
+  })
+
+  it('ふりがながひらがなでなければ、欄を離れたときに知らせ、直すと消える', async () => {
+    await open()
+    await screen.findByText(/として招待されています/)
+    await userEvent.type(input('せい'), 'ヤマダ')
+    expect(screen.queryByText(KANA_ERROR)).toBeNull()
+    await userEvent.tab()
+    expect(await screen.findByText(KANA_ERROR)).toBeTruthy()
+    // まだ入れていない欄は、間違いにしない
+    expect(input('めい').getAttribute('aria-invalid')).toBe('false')
+
+    await userEvent.clear(input('せい'))
+    await userEvent.type(input('せい'), 'やまだ')
+    await userEvent.tab()
+    await waitFor(() => expect(screen.queryByText(KANA_ERROR)).toBeNull())
   })
 
   it.each([

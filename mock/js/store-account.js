@@ -23,19 +23,18 @@
   const KANA_RE = /^[\p{Script=Hiragana}ー・]{1,20}$/u
   /** 名前（姓・名・せい・めい）を確かめて、保存する形にする。エラーは { 項目: メッセージ } */
   function checkName(f) {
-    const v = {
-      family_name: String(f.family_name || '').trim(),
-      given_name: String(f.given_name || '').trim(),
-      family_name_kana: toHiragana(String(f.family_name_kana || '').trim()),
-      given_name_kana: toHiragana(String(f.given_name_kana || '').trim()),
-    }
+    const v = {}
     const err = {}
-    if (!NAME_RE.test(v.family_name))
-      err.family_name = '姓は、漢字・ひらがな・カタカナで入力してください'
-    if (!NAME_RE.test(v.given_name))
-      err.given_name = '名は、漢字・ひらがな・カタカナで入力してください'
-    if (!KANA_RE.test(v.family_name_kana) || !KANA_RE.test(v.given_name_kana))
-      err.kana = 'ふりがなは、ひらがなで入力してください'
+    for (const x of ['family_name', 'given_name', 'family_name_kana', 'given_name_kana']) {
+      v[x] = String(f[x] || '').trim()
+      const isKana = x.endsWith('_kana')
+      // 空の欄は、文を出さずに枠だけを赤くする
+      if (!v[x]) err[x] = ''
+      else if (!(isKana ? KANA_RE : NAME_RE).test(v[x]))
+        err[x] = isKana
+          ? 'ふりがなは、ひらがなで入力をお願いします'
+          : '姓・名に使えない文字が入っています'
+    }
     return { v, err }
   }
   function applyName(p, v) {

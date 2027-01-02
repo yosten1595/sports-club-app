@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { newPasswordSchema } from './auth.ts'
-import { nameFields } from './name.ts'
+import { nameFields, nameInputFields } from './name.ts'
 
 /** メールのリンクの値。形が違っていても 400 にせず、使えないリンクとして扱う */
 export const linkSchema = z.object({ token: z.string('リンクが正しくありません') })
@@ -12,7 +12,7 @@ export type Registration = z.infer<typeof registrationSchema>
 /** 登録の画面の入力。パスワード（確認）は、画面だけで確かめる（account.md 5.1） */
 export const registrationFormSchema = registrationSchema
   .omit({ token: true })
-  .extend({ confirm: z.string() })
+  .extend({ ...nameInputFields, confirm: z.string() })
   .refine(({ password, confirm }) => password === confirm, {
     path: ['confirm'],
     message: 'パスワードが一致しません',

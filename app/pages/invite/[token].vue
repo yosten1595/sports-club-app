@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { FormErrorEvent, FormSubmitEvent } from '@nuxt/ui'
 import { invitationLabel } from '#shared/roles'
+import { nameErrorMessages } from '#shared/validation/name'
 import { registrationFormSchema, type RegistrationForm } from '#shared/validation/registration'
 
 // SCR-02 招待からの登録
@@ -58,15 +59,12 @@ const nameFields = [
 ] as const
 
 const form = useTemplateRef('form')
-/** 名前の 4 つの欄の間違い。欄が狭いので、下にまとめて出す。「せい」と「めい」は同じ文なので 1 つにする */
-const nameErrors = computed(() => {
-  const errors = form.value?.errors ?? []
-  return [
-    ...new Set(
-      nameFields.flatMap(({ name }) => errors.find((error) => error.name === name)?.message ?? []),
-    ),
-  ]
-})
+/** 名前の 4 つの欄の間違い。欄が狭いので、下にまとめて出す */
+const nameErrors = computed(() => nameErrorMessages(form.value?.errors ?? []))
+
+/** 名前の欄は、離れたときにも確かめる。続きを入れる前に気づけるように */
+const checkName = (name: (typeof nameFields)[number]['name']) =>
+  form.value?.validate({ name, silent: true })
 
 /** 間違いのある、いちばん上の欄に移る。スマートフォンでは、画面の外にあって気づけないことがあるため */
 function focusFirstError({ errors }: FormErrorEvent) {
@@ -179,7 +177,13 @@ async function logOut() {
             :name="field.name"
             :error="false"
           >
-            <UInput v-model="state[field.name]" :autocomplete="field.autocomplete" class="w-full" />
+            <UInput
+              v-model="state[field.name]"
+              :autocomplete="field.autocomplete"
+              maxlength="20"
+              class="w-full"
+              @change="checkName(field.name)"
+            />
           </UFormField>
         </div>
         <div class="mt-2 text-sm leading-[1.55]">
@@ -187,7 +191,7 @@ async function logOut() {
             <p v-for="error in nameErrors" :key="error">{{ error }}</p>
           </div>
           <p class="text-muted">
-            本名のフルネームを入れてください（ニックネームは使えません）。漢字の名前は漢字で、漢字のない名前はひらがな・カタカナで入れます
+            本名のフルネームを入れてください（ニックネームは使えません）。漢字の名前は漢字で、漢字のない名前はひらがな・カタカナで入れます。ふりがなはひらがなでお願いします
           </p>
         </div>
         <UFormField label="パスワード" name="password" class="mb-3.5">

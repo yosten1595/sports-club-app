@@ -68,8 +68,8 @@ describe('ふりがな', () => {
 
   it.each(['', 'あ'.repeat(21), '山田', 'yamada', 'やま だ'])('%j は 400', (input) => {
     expect(check({ familyNameKana: input, givenNameKana: input })).toEqual([
-      ['familyNameKana', 'ふりがなは、ひらがなで入力してください'],
-      ['givenNameKana', 'ふりがなは、ひらがなで入力してください'],
+      ['familyNameKana', 'ふりがなは、ひらがなで入力をお願いします'],
+      ['givenNameKana', 'ふりがなは、ひらがなで入力をお願いします'],
     ])
   })
 })
@@ -105,7 +105,7 @@ describe('パスワード（確認）', () => {
   it('違えば知らせる', () => expect(errorsOf({ confirm: 'password2' })).toEqual([mismatch]))
   it('名前が間違っていても、一緒に知らせる', () => {
     expect(errorsOf({ familyName: '', confirm: '' })).toEqual([
-      ['familyName', '姓は、漢字・ひらがな・カタカナで入力してください'],
+      ['familyName', '入力してください'],
       mismatch,
     ])
   })
