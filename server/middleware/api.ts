@@ -12,6 +12,9 @@ export const PUBLIC_APIS: ReadonlySet<string> = new Set([
   'POST /api/auth/invitations/verify',
   'POST /api/auth/login',
   'POST /api/auth/logout',
+  'POST /api/auth/password-reset',
+  'POST /api/auth/password-reset/request',
+  'POST /api/auth/password-reset/verify',
 ])
 
 /** すべての API の前に行う、共通の確かめ */

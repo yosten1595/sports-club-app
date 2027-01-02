@@ -14,8 +14,9 @@ export const mailbox = {
   failure: undefined as Error | undefined,
   /** そのアドレスに最後に届いたメール */
   last: (to: string) => mailbox.sent.findLast((mail) => mail.to === to),
-  /** そのアドレスに最後に届いたメールの、招待のリンクの値 */
-  token: (to: string) => /\/invite\/([\w-]+)$/m.exec(mailbox.last(to)?.text ?? '')?.[1],
+  /** そのアドレスに最後に届いたメールの、リンク（招待・パスワードの再設定）の値 */
+  token: (to: string) =>
+    /\/(?:invite|password\/reset)\/([\w-]+)$/m.exec(mailbox.last(to)?.text ?? '')?.[1],
 }
 
 export const createTransport = () => ({

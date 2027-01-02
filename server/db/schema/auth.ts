@@ -46,6 +46,28 @@ export const sessions = pgTable(
   (t) => [index('sessions_user_index').on(t.userId), authPolicy('sessions', 'all')],
 )
 
+/**
+ * パスワードの再設定のリンク（account.md 5.5）。Better Auth の verification と同じ形。
+ * リンクの値はハッシュにして持つ。使ったら、その人の行をすべて消す。
+ */
+export const verifications = pgTable(
+  'verifications',
+  {
+    id: primaryId(),
+    /** リンクの値のハッシュ */
+    identifier: varchar('identifier', { length: 64 }).notNull(),
+    /** 利用者の ID */
+    value: varchar('value', { length: 20 }).notNull(),
+    expiresAt: timestamptz('expires_at').notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index('verifications_identifier_index').on(t.identifier),
+    authPolicy('verifications', 'all'),
+  ],
+)
+
 /** 回数の制限の数（account.md 5.6）。IP アドレスやメールアドレスは、ハッシュにして持つ */
 export const rateLimits = pgTable(
   'rate_limits',

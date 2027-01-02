@@ -289,7 +289,7 @@ describe('招待', () => {
 })
 
 describe('ログイン用のユーザー（app_auth）', () => {
-  it.each(['accounts', 'sessions', 'rate_limits', 'role_change_logs'])(
+  it.each(['accounts', 'sessions', 'verifications', 'rate_limits', 'role_change_logs'])(
     '%s は、app_user では読めない',
     async (table) => {
       const error = await withUser(ids.事務局, (tx) =>
@@ -317,6 +317,7 @@ describe('ログイン用のユーザー（app_auth）', () => {
       'role_change_logs:INSERT',
       'sessions:DELETE,INSERT,SELECT,UPDATE',
       'users:INSERT,SELECT',
+      'verifications:DELETE,INSERT,SELECT',
     ])
 
     // 列ごとに許しているもの。代表番号は読めず、できた利用者・招待の中身は変えられない
@@ -326,6 +327,8 @@ describe('ログイン用のユーザー（app_auth）', () => {
           WHERE p.grantee = 'app_auth'::regrole ORDER BY allowed`,
     )
     expect(columns.map((row) => row.allowed)).toEqual([
+      'accounts.password:UPDATE',
+      'accounts.updated_at:UPDATE',
       'club_settings.name:SELECT',
       'departments.closed_at:SELECT',
       'departments.id:SELECT',

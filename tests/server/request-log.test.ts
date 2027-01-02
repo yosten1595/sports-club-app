@@ -8,6 +8,9 @@ import { logRequest } from '../../server/utils/request-log.ts'
 import { useTestApi } from '../support/api.ts'
 import { useTestDatabase } from '../support/database.ts'
 import { createMember, PASSWORD } from '../support/factories.ts'
+import { mailbox } from '../support/mail.ts'
+
+vi.mock('nodemailer', () => import('../support/mail.ts'))
 
 const database = useTestDatabase()
 const api = useTestApi(database, logRequest)
@@ -59,9 +62,28 @@ it('リクエストごとに 1 行の JSON を残し、秘密の値・メール�
     line('POST', '/api/auth/invitations/verify', 200),
     line('POST', '/api/auth/invitations/accept', 200),
   ])
-  const text = lines.join('\n')
+  const allLines = [...lines]
+
+  // 再設定。使えないリンクでも、値は残さない
+  lines.length = 0
+  await api.request('POST', '/api/auth/password-reset/request', { body: { email: user.email } })
+  await vi.waitFor(() => expect(mailbox.last(user.email!)).toBeTruthy())
+  const resetToken = mailbox.token(user.email!)!
+  const body = { token: resetToken, password: 'secret-password2' }
+  await api.request('POST', '/api/auth/password-reset/verify', { body })
+  await api.request('POST', '/api/auth/password-reset', { body })
+  await api.request('POST', '/api/auth/password-reset', { body })
+  expect(lines.map((text) => JSON.parse(text))).toEqual([
+    line('POST', '/api/auth/password-reset/request', 204),
+    line('POST', '/api/auth/password-reset/verify', 200),
+    line('POST', '/api/auth/password-reset', 204),
+    line('POST', '/api/auth/password-reset', 404),
+  ])
+  allLines.push(...lines)
+
+  const text = allLines.join('\n')
   expect(text).not.toMatch(/secret|秘密|ひみつ/)
-  for (const value of [user.email!, PASSWORD, cookie.split('=')[1]!]) {
+  for (const value of [user.email!, PASSWORD, resetToken, cookie.split('=')[1]!]) {
     expect(text).not.toContain(value)
   }
 })

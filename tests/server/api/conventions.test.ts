@@ -21,6 +21,9 @@ describe('ログインの確かめ', () => {
       'POST /api/auth/invitations/verify',
       'POST /api/auth/login',
       'POST /api/auth/logout',
+      'POST /api/auth/password-reset',
+      'POST /api/auth/password-reset/request',
+      'POST /api/auth/password-reset/verify',
     ])
   })
 
