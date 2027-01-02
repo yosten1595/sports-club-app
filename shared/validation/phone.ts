@@ -3,7 +3,7 @@ import { z } from 'zod'
 const MESSAGE = '電話番号の形が正しくありません'
 
 /** 電話番号。ハイフンと空白を取り除いて保存する。空なら null（account.md 5.1）。画面は、ここを通した null を送る */
-const phoneNumber = z
+export const phoneNumber = z
   .string(MESSAGE)
   .nullable()
   .transform((text) => text?.replace(/[-\s]/g, '') || null)

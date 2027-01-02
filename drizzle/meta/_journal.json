@@ -120,6 +120,20 @@
       "when": 1798875603191,
       "tag": "0016_child_name_update",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1798880102744,
+      "tag": "0017_departments",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1798880103608,
+      "tag": "0018_departments_grant",
+      "breakpoints": true
     }
   ]
 }

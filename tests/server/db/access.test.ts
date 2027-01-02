@@ -4,10 +4,12 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createWithUser } from '../../../server/db/client.ts'
 import {
   clubSettings,
+  contactDirectory,
   departments,
   guardianStudents,
   invitations,
   memberships,
+  roleChangeLogs,
   users,
 } from '../../../server/db/schema/index.ts'
 import type { Role } from '../../../shared/roles.ts'
@@ -207,8 +209,6 @@ describe('app_user ができないこと', () => {
   })
 
   it.each([
-    ['club_settings', 'updated_at'],
-    ['departments', 'updated_at'],
     ['users', 'deleted_at'],
     ['memberships', 'created_at'],
     ['guardian_students', 'created_at'],
@@ -217,6 +217,19 @@ describe('app_user ができないこと', () => {
     await expectDenied(`UPDATE ${table} SET ${column} = now()`)
     await expectDenied(`DELETE FROM ${table}`)
   })
+
+  it.each([
+    "INSERT INTO club_settings (name) VALUES ('x')",
+    "UPDATE club_settings SET name = 'x'",
+    'DELETE FROM club_settings',
+    'UPDATE departments SET closed_at = now()',
+    'UPDATE departments SET sort_order = 1',
+    "INSERT INTO departments (name, sort_order, closed_at) VALUES ('x', 1, now())",
+    'INSERT INTO role_change_logs DEFAULT VALUES',
+    'UPDATE role_change_logs SET actor_id = NULL',
+    'DELETE FROM role_change_logs',
+    "UPDATE contact_directory SET phone = '0'",
+  ])('事務局でもできない：%s', expectDenied)
 
   it.each(['app_user', 'app_auth'])('%s は、RLS を飛ばせるユーザーではない', async (name) => {
     const { rows } = await database.db.execute(
@@ -266,6 +279,42 @@ describe('自分と自分の子の情報を変える', () => {
       tx.execute(sql.raw(`UPDATE users SET ${column} = NULL`)),
     )
     await expect(query).rejects.toMatchObject({ cause: { code: '42501' } })
+  })
+})
+
+describe('部門とクラブの代表番号', () => {
+  it('変える・消すことと、代表番号・権限変更の記録を読むことは、事務局だけ', async () => {
+    await database.db
+      .insert(roleChangeLogs)
+      .values({ targetUserId: ids.会員, action: 'GRANT', role: 'CLUB_MEMBER' })
+    const unused = await createDepartment(database.db)
+    for (const person of everyone) {
+      const counts = withUser(ids[person], async (tx) => {
+        const phone = { representativePhone: '0312345678' }
+        return {
+          phones: (await tx.select().from(contactDirectory)).length,
+          logs: (await tx.select().from(roleChangeLogs)).length,
+          club: (await tx.update(clubSettings).set(phone)).rowCount,
+          changed: (await tx.update(departments).set(phone)).rowCount,
+          deleted: (await tx.delete(departments).where(eq(departments.id, unused.id))).rowCount,
+        }
+      })
+      const all = DEPARTMENTS.length + 1
+      expect(await counts, person).toEqual(
+        person === '事務局'
+          ? { phones: all, logs: 1, club: 1, changed: all, deleted: 1 }
+          : { phones: 0, logs: 0, club: 0, changed: 0, deleted: 0 },
+      )
+      if (person === '事務局') {
+        await database.db.insert(departments).values(unused)
+        continue
+      }
+      const insert = withUser(ids[person], (tx) =>
+        tx.insert(departments).values({ name: '新しい部門', sortOrder: 1 }),
+      )
+      await expect(insert, person).rejects.toMatchObject({ cause: { code: '42501' } })
+    }
+    await database.db.delete(departments).where(eq(departments.id, unused.id))
   })
 })
 
@@ -330,7 +379,7 @@ describe('招待', () => {
 })
 
 describe('ログイン用のユーザー（app_auth）', () => {
-  it.each(['accounts', 'sessions', 'verifications', 'rate_limits', 'role_change_logs'])(
+  it.each(['accounts', 'sessions', 'verifications', 'rate_limits'])(
     '%s は、app_user では読めない',
     async (table) => {
       const error = await withUser(ids.事務局, (tx) =>

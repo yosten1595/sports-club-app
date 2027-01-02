@@ -1,0 +1,6 @@
+CREATE VIEW "public"."contact_directory" WITH (security_barrier = true) AS (SELECT 'DEPARTMENT' AS kind, d.id, d.name, d.representative_phone AS phone FROM departments d WHERE (SELECT app.is_office()));--> statement-breakpoint
+CREATE POLICY "club_settings_update" ON "club_settings" AS PERMISSIVE FOR UPDATE TO "app_user" USING ((SELECT app.is_office()));--> statement-breakpoint
+CREATE POLICY "departments_insert" ON "departments" AS PERMISSIVE FOR INSERT TO "app_user" WITH CHECK ((SELECT app.is_office()) AND "departments"."closed_at" IS NULL);--> statement-breakpoint
+CREATE POLICY "departments_update" ON "departments" AS PERMISSIVE FOR UPDATE TO "app_user" USING ((SELECT app.is_office()));--> statement-breakpoint
+CREATE POLICY "departments_delete" ON "departments" AS PERMISSIVE FOR DELETE TO "app_user" USING ((SELECT app.is_office()));--> statement-breakpoint
+CREATE POLICY "role_change_logs_select" ON "role_change_logs" AS PERMISSIVE FOR SELECT TO "app_user" USING ((SELECT app.is_office()));

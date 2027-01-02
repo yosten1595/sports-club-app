@@ -12,9 +12,12 @@ const ERRORS = {
     'この人は登録済みです。部門やロールは、ユーザーの詳細で追加してください',
   ],
   FORMER_MEMBER: [409, 'この人は以前の会員です。ユーザーの詳細で戻してください'],
+  CONFLICT: [409, 'ほかの人が先に変更しました。読み込み直してください'],
   INVITATION_EXISTS: [409, '招待中です。招待の一覧で再送するか、取り消してください'],
   INVITATION_CLOSED: [409, 'この招待は、もう変更できません'],
   DEPARTMENT_CLOSED: [409, 'この部門は閉鎖されています'],
+  DEPARTMENT_NAME_TAKEN: [409, '同じ名前の部門があります'],
+  DEPARTMENT_IN_USE: [409, '記録が残っているため削除できません。閉鎖してください'],
   LOGIN_ID_TAKEN: [409, 'このログイン ID は使われています'],
   PAYLOAD_TOO_LARGE: [413, '送る内容が大きすぎます'],
   TOO_MANY_REQUESTS: [429, '回数が多すぎます。しばらく待ってからお試しください'],
@@ -51,6 +54,11 @@ export const isRejectedBy = (error: unknown, constraint: string): boolean =>
   error instanceof Error &&
   (('constraint' in error && error.constraint === constraint) ||
     isRejectedBy(error.cause, constraint))
+
+/** ほかのテーブルから参照されている行を消そうとして、DB が断ったエラーか */
+export const isStillReferenced = (error: unknown): boolean =>
+  error instanceof Error &&
+  (('code' in error && error.code === '23503') || isStillReferenced(error.cause))
 
 /** h3 が自分で投げたエラー（JSON が壊れている・その URL がない など）を、このアプリの形にする */
 const CODE_BY_STATUS: Partial<Record<number, ApiErrorCode>> = {

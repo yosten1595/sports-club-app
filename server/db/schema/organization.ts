@@ -2,9 +2,12 @@ import { sql } from 'drizzle-orm'
 import {
   check,
   index,
+  pgPolicy,
   pgTable,
+  pgView,
   primaryKey,
   smallint,
+  text,
   unique,
   uniqueIndex,
   varchar,
@@ -12,6 +15,7 @@ import {
 import { ROLES } from '../../../shared/roles.ts'
 import {
   activeUserId,
+  appUser,
   authPolicy,
   childIds,
   coachedStudentIds,
@@ -34,6 +38,8 @@ export const clubSettings = pgTable(
   (t) => [
     check('club_settings_single_row_check', sql`${t.id} = 1`),
     readPolicy('club_settings', isActive),
+    // 変えられる列は、GRANT で代表番号だけに絞る（drizzle/0018）
+    pgPolicy('club_settings_update', { for: 'update', to: appUser, using: isOffice }),
     // ログイン画面に名前を出すため。読める列は、名前だけにしている（drizzle/0007）
     authPolicy('club_settings', 'select'),
   ],
@@ -41,7 +47,7 @@ export const clubSettings = pgTable(
 
 /**
  * 部門。閉鎖しても行は残す（ER 図 2.9）。
- * 代表番号の列は、事務局を含めて app_user からは読めない（drizzle/0003_app_user_grants.sql）。
+ * 代表番号の列は、事務局を含めて app_user からは読めない（drizzle/0003_app_user_grants.sql）。下の contactDirectory から読む。
  * そのため、withUser の中で列を選ばずに全部の列を読むと、エラーになる。
  */
 export const departments = pgTable(
@@ -57,10 +63,34 @@ export const departments = pgTable(
   },
   (t) => [
     readPolicy('departments', sql`${isOffice} OR (${t.closedAt} IS NULL AND ${isActive})`),
+    // 閉鎖の印は、まだだれも付けられない（作るときも、変えるとき（drizzle/0018 の GRANT）も）
+    pgPolicy('departments_insert', {
+      for: 'insert',
+      to: appUser,
+      withCheck: sql`${isOffice} AND ${t.closedAt} IS NULL`,
+    }),
+    pgPolicy('departments_update', { for: 'update', to: appUser, using: isOffice }),
+    pgPolicy('departments_delete', { for: 'delete', to: appUser, using: isOffice }),
     // 招待の内容を見せる・閉鎖を確かめるため。読める列は、drizzle/0011 で絞る
     authPolicy('departments', 'select'),
   ],
 )
+
+/**
+ * 電話番号を見せるビュー（calendar-contacts.md 9 章）。DB の持ち主の権限で動くので、だれに見せるかをビューの中に書く。
+ * 今は、事務局が代表番号を直すための部門の行だけ。部門の人・指導者・事務局の行は、連絡先の実装で足す。
+ */
+export const contactDirectory = pgView('contact_directory', {
+  kind: text('kind', { enum: ['DEPARTMENT'] }).notNull(),
+  id: refId('id').notNull(),
+  name: varchar('name', { length: 41 }).notNull(),
+  phone: varchar('phone', { length: 11 }),
+})
+  // 条件を確かめる前の行が、問い合わせの側の関数に渡らないようにする
+  .with({ securityBarrier: true })
+  .as(
+    sql`SELECT 'DEPARTMENT' AS kind, d.id, d.name, d.representative_phone AS phone FROM departments d WHERE ${isOffice}`,
+  )
 
 /** 所属（ユーザー × 範囲 × ロール）。クラブ会員と事務局は部門が空（ER 図 2.1） */
 export const memberships = pgTable(
