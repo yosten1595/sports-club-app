@@ -14,6 +14,7 @@ interface Rule {
 // 回数と時間は account.md 5.6 の表
 const LOGIN_BY_ACCOUNT: Rule = { name: 'login-ip-account', limit: 5, seconds: 60 }
 const LOGIN_BY_IP: Rule = { name: 'login-ip', limit: 100, seconds: 10 * 60 }
+const RESET_BY_EMAIL: Rule = { name: 'reset-email', limit: 3, seconds: 60 * 60 }
 const LINK_BY_IP: Rule = { name: 'link-ip', limit: 10, seconds: 60 }
 
 /** IP アドレスやメールアドレスを残さないよう、秘密の鍵を使ったハッシュにする */
@@ -87,6 +88,15 @@ export async function countLogin(ip: string, account: string): Promise<Counted> 
       await undo(byIp)
     },
   }
+}
+
+/**
+ * 再設定のメールを頼むのを 1 回と数える。上限を超えていたら、待つ秒数を返す。
+ * 登録の有無に関係なく数え、取り消さない（429 になるかどうかで、登録の有無が分からないように）。
+ */
+export async function countResetRequest(email: string): Promise<number | undefined> {
+  const byEmail = await hit(RESET_BY_EMAIL, email)
+  return byEmail.allowed ? undefined : byEmail.waitSeconds
 }
 
 /** 招待・パスワードの再設定のリンクを使うのを 1 回と数える。**確かめる前に**呼び、使えるリンクなら succeeded で取り消す */

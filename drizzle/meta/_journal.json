@@ -85,6 +85,20 @@
       "when": 1798852382986,
       "tag": "0011_registration_grant",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1798870417201,
+      "tag": "0012_password_reset",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1798870419265,
+      "tag": "0013_password_reset_grant",
+      "breakpoints": true
     }
   ]
 }
