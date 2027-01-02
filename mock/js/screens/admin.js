@@ -384,7 +384,12 @@
         <div class="card pad">
           <div class="card-title">${esc(p.name)} <span class="muted small">${esc(p.name_kana)}</span></div>
           <div class="muted">${loginText(p)}</div>
-          ${p.deleted_at ? '' : `<div class="small">${esc(S.roleSummary(p))}</div>`}
+          ${
+            p.deleted_at
+              ? ''
+              : `<div class="small">${esc(S.roleSummary(p))}</div>
+          <div class="btn-row"><button class="btn-sub btn-small" data-action="adm-name" data-id="${p.id}">名前を直す</button></div>`
+          }
         </div>`
       if (p.deleted_at)
         return `${head}
@@ -485,10 +490,7 @@
       <section class="section">
         <h2 class="section-title">子どものアカウント</h2>
         <div class="card pad">
-          <div class="btn-row">
-            <button class="btn-sub" data-action="adm-child-name" data-id="${p.id}">名前を直す</button>
-            ${p.email ? '' : `<button class="btn-sub" data-action="adm-child-pw" data-id="${p.id}">パスワードを設定し直す</button>`}
-          </div>
+          ${p.email ? '' : `<div class="btn-row"><button class="btn-sub" data-action="adm-child-pw" data-id="${p.id}">パスワードを設定し直す</button></div>`}
           <p class="muted small">${p.email ? 'メールアドレスのある子は、ログイン画面の「パスワードを忘れた方」から自分で再設定します。' : '新しいパスワードは、アプリからは送りません。保護者か本人に伝えてください。'}</p>
         </div>
       </section>`
@@ -724,16 +726,20 @@
     })
   })
 
-  // 子どものアカウントを直す
-  App.action('adm-child-name', (el) => {
+  // 名前を直す（大人・子ども）
+  App.action('adm-name', (el) => {
     const p = target(el.dataset.id)
+    const self = p.id === S.currentUser().id
+    const who = S.isChild(p) && S.guardians(p).length ? '本人と保護者' : '本人'
     UI.modal({
       title: `${p.name}さんの名前を直す`,
-      body: `<form class="form" data-form="adm-child-name" data-id="${p.id}" novalidate>${F.nameFields(p)}${formActions('保存')}</form>`,
+      body: `<form class="form" data-form="adm-name" data-id="${p.id}" novalidate>${F.nameFields(p)}
+        <div class="notice small">${self ? '保存すると、権限変更の記録に残ります。' : `保存すると、${who}にお知らせが届き、権限変更の記録に残ります。`}</div>
+        ${formActions('保存')}</form>`,
     })
   })
-  App.action('submit:adm-child-name', (f) => {
-    const res = S.renameChildByOffice(S.currentUser(), target(f.dataset.id), F.nameValues(f))
+  App.action('submit:adm-name', (f) => {
+    const res = S.renameByOffice(S.currentUser(), target(f.dataset.id), F.nameValues(f))
     if (res.error === 'VALIDATION_ERROR') return F.showErrors(f, res.fields)
     if (res.error) return UI.toast(errText(res))
     UI.closeModal()
@@ -1015,6 +1021,8 @@
         return `<span class="badge badge-gray">親子を外した</span> 保護者：${personLink(rel)}`
       case 'PASSWORD_RESET':
         return '<span class="badge badge-orange">パスワードを設定し直した</span>'
+      case 'RENAME':
+        return `<span class="badge badge-orange">名前を直した</span> ${esc(l.name_before)} → ${esc(l.name_after)}`
       default:
         return esc(l.action)
     }
