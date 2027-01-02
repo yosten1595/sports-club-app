@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { registrationSchema } from './registration.ts'
+import { registrationFormSchema, registrationSchema } from './registration.ts'
 
 // 決まりは account.md 5.1
 const valid = {
@@ -89,6 +89,28 @@ describe('パスワード', () => {
     ['空白の入ったもの', ' abcdefg1'],
   ])('%sは 400', (_, password) => {
     expect(check({ password })).toEqual([
+      ['password', 'パスワードは 8 文字以上で、英字と数字を入れてください'],
+    ])
+  })
+})
+
+describe('パスワード（確認）', () => {
+  const errorsOf = (values: object) =>
+    registrationFormSchema
+      .safeParse({ ...valid, confirm: valid.password, ...values })
+      .error?.issues.map(({ path, message }) => [path.join('.'), message])
+  const mismatch = ['confirm', 'パスワードが一致しません']
+
+  it('同じなら通る', () => expect(errorsOf({})).toBeUndefined())
+  it('違えば知らせる', () => expect(errorsOf({ confirm: 'password2' })).toEqual([mismatch]))
+  it('名前が間違っていても、一緒に知らせる', () => {
+    expect(errorsOf({ familyName: '', confirm: '' })).toEqual([
+      ['familyName', '姓は、漢字・ひらがな・カタカナで入力してください'],
+      mismatch,
+    ])
+  })
+  it('パスワードの形が間違っているときは、そちらだけを知らせる', () => {
+    expect(errorsOf({ password: 'short', confirm: '' })).toEqual([
       ['password', 'パスワードは 8 文字以上で、英字と数字を入れてください'],
     ])
   })
