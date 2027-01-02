@@ -53,6 +53,8 @@ describe('画面を開く前の確かめ', () => {
     ['事務局', '/admin', '/admin'],
     ['保護者', '/admin', 404],
     ['生徒', '/admin', 404],
+    ['事務局', '/admin/departments', '/admin/departments'],
+    ['保護者', '/admin/departments', 404],
     ['保護者', '/more', '/more'],
     ['生徒', '/more', 404],
     ['生徒', '/settings', '/settings'],
