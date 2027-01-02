@@ -22,6 +22,19 @@ export default defineAppConfig({
           class: 'hover:bg-primary-700 active:bg-primary-700',
         },
         { color: 'error', variant: 'solid', class: 'hover:bg-error-700 active:bg-error-700' },
+        // 枠だけのボタンは、重ねると枠を紺にして薄い紺の面を敷く。取り消せない操作は赤い枠だけ
+        {
+          color: 'neutral',
+          variant: 'outline',
+          class:
+            'px-[0.9375rem] font-normal ring-default hover:bg-primary-50 hover:ring-2 hover:ring-primary active:bg-primary-50',
+        },
+        {
+          color: 'error',
+          variant: 'outline',
+          class:
+            'px-[0.9375rem] font-normal ring-default hover:bg-default hover:ring-2 hover:ring-error active:bg-default',
+        },
       ],
       defaultVariants: { size: 'xl' },
     },
@@ -38,6 +51,10 @@ export default defineAppConfig({
         wrapper: 'w-auto',
         title: 'text-base font-normal text-inverted',
       },
+    },
+    modal: {
+      slots: { title: 'text-lg leading-[1.55] font-bold text-default' },
+      variants: { overlay: { true: { overlay: 'bg-black/45' } } },
     },
     formField: {
       slots: {
