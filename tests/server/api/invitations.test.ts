@@ -63,6 +63,11 @@ describe('招待する', () => {
       departmentName: 'サッカー <A&B>',
       guardianId: null,
       guardianName: null,
+      invitedByName: '山田 太郎',
+      registeredUserId: null,
+      registeredUserName: null,
+      acceptedAt: null,
+      revokedAt: null,
       status: 'PENDING',
       mailFailed: false,
       sentAt: '2027-01-10T15:30:00.000Z',
@@ -270,6 +275,42 @@ describe('一覧', () => {
       expect(found.map((item) => item.id)).toContain(id)
       expect(new Set(found.map((item) => item.status))).toEqual(new Set([status]))
     }
+  })
+
+  it('登録した人は、登録済みの招待にだけ出る。コマンドで招待したときは、招待した人が空', async () => {
+    const member = await createMember(database.db, {
+      familyName: '鈴木',
+      givenName: '一郎',
+      name: '鈴木 一郎',
+    })
+    const at = new Date('2027-01-10T00:00:00Z')
+    const values = {
+      email: member.email!,
+      role: 'CLUB_MEMBER' as const,
+      expiresAt: at,
+    }
+    const [accepted, revoked] = await database.db
+      .insert(invitations)
+      .values([
+        { ...values, tokenHash: uniqueText().padEnd(64, '0'), acceptedAt: at },
+        // 同じアドレスへの、前に取り消した招待
+        { ...values, tokenHash: uniqueText().padEnd(64, '0'), revokedAt: at, invitedBy: office.id },
+      ])
+      .returning()
+    const { items } = (await list('?limit=50')).body
+    const find = (id: number) => items.find((item: { id: number }) => item.id === id)
+    expect(find(accepted!.id)).toMatchObject({
+      acceptedAt: at.toISOString(),
+      registeredUserId: member.id,
+      registeredUserName: '鈴木 一郎',
+      invitedByName: null,
+    })
+    expect(find(revoked!.id)).toMatchObject({
+      revokedAt: at.toISOString(),
+      registeredUserId: null,
+      registeredUserName: null,
+      invitedByName: '山田 太郎',
+    })
   })
 
   it('新しい順に、続きを重なりも抜けもなく読める', async () => {

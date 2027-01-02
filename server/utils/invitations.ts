@@ -27,6 +27,8 @@ function statusOf({ acceptedAt, revokedAt, expiresAt }: Dates): InvitationStatus
 }
 
 const guardians = alias(users, 'guardians')
+const inviters = alias(users, 'inviters')
+const registered = alias(users, 'registered')
 
 /** 条件に合う招待を読む準備。並べ方・件数は、呼ぶ側で付ける */
 export const selectInvitations = (tx: UserTransaction, where: SQL | undefined) =>
@@ -39,6 +41,10 @@ export const selectInvitations = (tx: UserTransaction, where: SQL | undefined) =
       departmentName: departments.name,
       guardianId: invitations.guardianId,
       guardianName: guardians.name,
+      /** 最初の事務局の招待（pnpm office:invite）では null */
+      invitedByName: inviters.name,
+      registeredUserId: registered.id,
+      registeredUserName: registered.name,
       sentAt: invitations.sentAt,
       expiresAt: invitations.expiresAt,
       acceptedAt: invitations.acceptedAt,
@@ -48,13 +54,19 @@ export const selectInvitations = (tx: UserTransaction, where: SQL | undefined) =
     .from(invitations)
     .leftJoin(departments, eq(departments.id, invitations.departmentId))
     .leftJoin(guardians, eq(guardians.id, invitations.guardianId))
+    .leftJoin(inviters, eq(inviters.id, invitations.invitedBy))
+    // 登録した人は、招待したアドレスのまま登録される（account.md 5.2）ので、アドレスで分かる
+    .leftJoin(
+      registered,
+      and(isNotNull(invitations.acceptedAt), eq(registered.email, invitations.email)),
+    )
     .where(where)
 
 type InvitationRow = Awaited<ReturnType<typeof selectInvitations>>[number]
 
 /** 招待を、API で返す形にする */
-export function toInvitation({ acceptedAt, revokedAt, ...row }: InvitationRow) {
-  const status = statusOf({ acceptedAt, revokedAt, expiresAt: row.expiresAt })
+export function toInvitation(row: InvitationRow) {
+  const status = statusOf(row)
   return { ...row, status, mailFailed: status === 'PENDING' && !row.sentAt }
 }
 
